@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Enums\Role;
+use App\Models\Outlet;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -18,7 +20,7 @@ class UserFactory extends Factory
     protected static ?string $password;
 
     /**
-     * Define the model's default state.
+     * Default: kasir di gerai baru.
      *
      * @return array<string, mixed>
      */
@@ -26,20 +28,37 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
+            'username' => fake()->unique()->userName(),
             'password' => static::$password ??= Hash::make('password'),
+            'pin_hash' => null,
+            'role' => Role::Cashier,
+            'outlet_id' => Outlet::factory(),
+            'is_active' => true,
             'remember_token' => Str::random(10),
         ];
     }
 
     /**
-     * Indicate that the model's email address should be unverified.
+     * Atur role. Admin tidak punya gerai. Role lain memakai $outlet,
+     * atau gerai baru kalau $outlet tidak diberikan.
      */
-    public function unverified(): static
+    public function role(Role $role, ?Outlet $outlet = null): static
     {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
+        return $this->state(fn (): array => [
+            'role' => $role,
+            'outlet_id' => $role->requiresOutlet()
+                ? ($outlet?->id ?? Outlet::factory())
+                : null,
         ]);
+    }
+
+    public function withPin(string $pin): static
+    {
+        return $this->state(fn (): array => ['pin_hash' => Hash::make($pin)]);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn (): array => ['is_active' => false]);
     }
 }

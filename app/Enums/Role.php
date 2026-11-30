@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Enums;
+
+enum Role: string
+{
+    case Admin = 'admin';
+    case StoreHead = 'store_head';
+    case Supervisor = 'supervisor';
+    case Cashier = 'cashier';
+
+    /**
+     * Admin bersifat global. Role lain wajib terikat ke satu gerai.
+     */
+    public function requiresOutlet(): bool
+    {
+        return $this !== self::Admin;
+    }
+
+    /**
+     * Role yang boleh menyetujui void dengan PIN.
+     */
+    public function canApproveVoid(): bool
+    {
+        return in_array($this, [self::StoreHead, self::Supervisor], true);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
+}

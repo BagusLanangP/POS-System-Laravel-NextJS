@@ -90,6 +90,11 @@ return [
     | generating more password reset tokens. This prevents the user from
     | quickly generating a very large amount of password reset tokens.
     |
+    | POS: fitur reset password lewat email TIDAK dipakai (login memakai
+    | username, tabel password_reset_tokens tidak dibuat). Password direset
+    | oleh admin lewat PATCH /api/v1/users/{id}. Konfigurasi ini dibiarkan
+    | karena Laravel hanya membacanya saat fitur reset password dipanggil.
+    |
     */
 
     'passwords' => [
