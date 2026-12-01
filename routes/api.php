@@ -1,7 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\OutletController;
+use App\Http\Controllers\Api\V1\OutletPriceController;
+use App\Http\Controllers\Api\V1\ProductBarcodeController;
+use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\ProductLookupController;
 use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,5 +21,18 @@ Route::prefix('v1')->group(function (): void {
 
         Route::apiResource('outlets', OutletController::class)->except('destroy');
         Route::apiResource('users', UserController::class)->except('destroy');
+
+        // Master data
+        Route::apiResource('categories', CategoryController::class);
+        Route::get('/products/lookup', ProductLookupController::class);
+        Route::apiResource('products', ProductController::class)->except('destroy');
+        Route::post('/products/{product}/barcodes', [ProductBarcodeController::class, 'store']);
+        Route::patch('/barcodes/{barcode}', [ProductBarcodeController::class, 'update']);
+        Route::delete('/barcodes/{barcode}', [ProductBarcodeController::class, 'destroy']);
+
+        // Harga per gerai
+        Route::get('/outlets/{outlet}/prices', [OutletPriceController::class, 'index']);
+        Route::put('/outlets/{outlet}/prices', [OutletPriceController::class, 'upsert']);
+        Route::delete('/outlets/{outlet}/prices/{product}', [OutletPriceController::class, 'destroy']);
     });
 });

@@ -16,13 +16,23 @@ use Illuminate\Validation\ValidationException;
 /**
  * Aturan yang tidak dijaga database:
  * - Admin tidak punya gerai. Role lain wajib punya gerai.
- * - Hanya kepala toko dan supervisor yang punya PIN (untuk menyetujui void).
+ * - Kepala toko dan supervisor wajib punya PIN (untuk menyetujui void).
+ *   Role lain tidak boleh punya PIN.
  * - Admin tidak bisa menonaktifkan atau menurunkan role dirinya sendiri.
  * - User yang dinonaktifkan langsung kehilangan semua token-nya.
+ * - Pembuatan dan perubahan user dicatat di audit log (BP-02, BP-12).
  */
 class UserService
 {
-    public function __construct(private readonly UserRepositoryInterface $users) {}
+    /**
+     * Field yang perubahannya dicatat di audit log user.updated.
+     */
+    private const AUDITED_FIELDS = ['name', 'username', 'role', 'outlet_id', 'is_active'];
+
+    public function __construct(
+        private readonly UserRepositoryInterface $users,
+        private readonly AuditService $audit,
+    ) {}
 
     public function paginate(int $perPage, ?int $outletId = null): LengthAwarePaginator
     {
@@ -32,7 +42,7 @@ class UserService
     public function create(CreateUserData $data): User
     {
         $this->assertOutletMatchesRole($data->role, $data->outletId);
-        $this->assertPinAllowed($data->role, $data->pin);
+        $this->assertPinMatchesRole($data->role, $data->pin, hasExistingPin: false);
 
         return DB::transaction(function () use ($data): User {
             /** @var User $user */
@@ -48,6 +58,8 @@ class UserService
             if ($data->pin !== null) {
                 $user->forceFill(['pin_hash' => Hash::make($data->pin)])->save();
             }
+
+            $this->audit->record('user.created', $user, $this->auditedValues($user));
 
             return $user->load('outlet');
         });
@@ -69,7 +81,11 @@ class UserService
         };
 
         $this->assertOutletMatchesRole($role, $outletId);
-        $this->assertPinAllowed($role, $data->has('pin') ? $data->pin : null);
+        $this->assertPinMatchesRole(
+            $role,
+            $data->has('pin') ? $data->pin : null,
+            hasExistingPin: $user->pin_hash !== null,
+        );
 
         $attributes = ['role' => $role, 'outlet_id' => $outletId];
         foreach (['name', 'username', 'password'] as $field) {
@@ -83,6 +99,7 @@ class UserService
 
         return DB::transaction(function () use ($user, $data, $role, $attributes): User {
             $wasActive = $user->is_active;
+            $pinReset = false;
 
             $user->fill($attributes);
 
@@ -90,9 +107,15 @@ class UserService
                 $user->pin_hash = null;
             } elseif ($data->has('pin') && $data->pin !== null) {
                 $user->pin_hash = Hash::make($data->pin);
+                $pinReset = true;
             }
 
+            $this->recordUpdate($user);
             $user->save();
+
+            if ($pinReset) {
+                $this->audit->record('user.pin_reset', $user);
+            }
 
             if ($wasActive && ! $user->is_active) {
                 $this->users->revokeTokens($user);
@@ -117,12 +140,60 @@ class UserService
         }
     }
 
-    private function assertPinAllowed(Role $role, ?string $pin): void
+    private function assertPinMatchesRole(Role $role, ?string $pin, bool $hasExistingPin): void
     {
         if ($pin !== null && ! $role->canApproveVoid()) {
             throw ValidationException::withMessages([
                 'pin' => 'PIN hanya untuk kepala toko dan supervisor.',
             ]);
         }
+
+        if ($pin === null && ! $hasExistingPin && $role->canApproveVoid()) {
+            throw ValidationException::withMessages([
+                'pin' => 'PIN wajib diisi untuk kepala toko dan supervisor.',
+            ]);
+        }
+    }
+
+    /**
+     * Catat user.updated berisi nilai lama dan baru dari field yang berubah.
+     * Dipanggil sebelum save(), selagi nilai lama masih ada di getOriginal().
+     */
+    private function recordUpdate(User $user): void
+    {
+        $changed = array_values(array_intersect(self::AUDITED_FIELDS, array_keys($user->getDirty())));
+        $passwordChanged = $user->isDirty('password');
+
+        if ($changed === [] && ! $passwordChanged) {
+            return;
+        }
+
+        $payload = [
+            'old' => $this->auditedValues($user, $changed, original: true),
+            'new' => $this->auditedValues($user, $changed),
+        ];
+
+        // Hanya penandanya. Hash password tidak pernah masuk audit.
+        if ($passwordChanged) {
+            $payload['password_changed'] = true;
+        }
+
+        $this->audit->record('user.updated', $user, $payload);
+    }
+
+    /**
+     * @param  list<string>|null  $fields
+     * @return array<string, mixed>
+     */
+    private function auditedValues(User $user, ?array $fields = null, bool $original = false): array
+    {
+        $values = [];
+
+        foreach ($fields ?? self::AUDITED_FIELDS as $field) {
+            $value = $original ? $user->getOriginal($field) : $user->getAttribute($field);
+            $values[$field] = $value instanceof Role ? $value->value : $value;
+        }
+
+        return $values;
     }
 }
