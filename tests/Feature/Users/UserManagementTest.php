@@ -205,3 +205,36 @@ it('prevents an admin from deactivating or demoting themselves', function (array
     'deactivate' => [['is_active' => false]],
     'demote' => [['role' => 'store_head', 'outlet_id' => null]],
 ]);
+
+it('requires a PIN for roles that approve voids', function (string $role) {
+    actingAsRole(Role::Admin);
+
+    $this->postJson('/api/v1/users', userPayload([
+        'role' => $role,
+        'outlet_id' => Outlet::factory()->create()->id,
+    ]))
+        ->assertUnprocessable()
+        ->assertJsonStructure(['error' => ['errors' => ['pin']]]);
+})->with(['store_head', 'supervisor']);
+
+it('requires a PIN when a cashier is promoted to supervisor', function () {
+    $user = User::factory()->role(Role::Cashier)->create();
+    actingAsRole(Role::Admin);
+
+    $this->patchJson("/api/v1/users/{$user->id}", ['role' => 'supervisor'])
+        ->assertUnprocessable()
+        ->assertJsonStructure(['error' => ['errors' => ['pin']]]);
+
+    $this->patchJson("/api/v1/users/{$user->id}", ['role' => 'supervisor', 'pin' => '654321'])
+        ->assertOk()
+        ->assertJsonPath('data.has_pin', true);
+});
+
+it('keeps the existing PIN when a supervisor is updated without one', function () {
+    $user = User::factory()->role(Role::Supervisor)->withPin('123456')->create();
+    actingAsRole(Role::Admin);
+
+    $this->patchJson("/api/v1/users/{$user->id}", ['name' => 'Nama Baru'])
+        ->assertOk()
+        ->assertJsonPath('data.has_pin', true);
+});

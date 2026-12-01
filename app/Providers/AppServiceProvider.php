@@ -5,6 +5,7 @@ namespace App\Providers;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -23,6 +24,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // ID di URL harus angka. Tanpa ini, /products/abc dikirim ke PostgreSQL
+        // sebagai bigint lalu gagal dengan error 500, bukan 404.
+        Route::patterns(array_fill_keys(
+            ['outlet', 'user', 'category', 'product', 'barcode'],
+            '[0-9]+',
+        ));
+
         // 5 percobaan login per menit untuk kombinasi username + IP.
         RateLimiter::for('login', fn (Request $request): Limit => Limit::perMinute(5)->by(
             Str::lower((string) $request->input('username')).'|'.$request->ip()

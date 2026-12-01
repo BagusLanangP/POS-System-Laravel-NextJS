@@ -9,7 +9,8 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 /**
- * Data minimal untuk development: satu gerai dan satu user per role.
+ * Data minimal untuk development: satu gerai, satu user per role, dan
+ * master data demo (MasterDataSeeder).
  * Semua password: "password". PIN kepala toko dan supervisor: "123456".
  */
 class DatabaseSeeder extends Seeder
@@ -43,5 +44,7 @@ class DatabaseSeeder extends Seeder
             'name' => 'Kasir DPS01',
             'username' => 'kasir',
         ]);
+
+        $this->call(MasterDataSeeder::class);
     }
 }
