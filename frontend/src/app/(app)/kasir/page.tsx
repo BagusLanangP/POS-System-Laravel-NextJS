@@ -201,7 +201,7 @@ export default function KasirPage() {
 
         {/* Kanan: ringkasan + bayar */}
         <aside className="flex flex-col gap-3">
-          <div className="rounded-xl border bg-card p-4">
+          <div className="rounded-xl border border-t-[3px] border-t-highlight bg-card p-4">
             <div className="text-sm text-muted-foreground">Total belanja</div>
             <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums xl:text-4xl">{formatRupiah(cart.total)}</div>
             <Separator className="my-4" />

@@ -9,8 +9,8 @@ import {
   LogOutIcon,
   PackageIcon,
   ShoppingCartIcon,
-  StoreIcon,
 } from "lucide-react";
+import { Logo } from "@/components/logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -64,9 +64,7 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/kasir" />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <StoreIcon className="size-4" />
-              </div>
+              <Logo size={32} />
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">POS Minimarket</span>
                 <span className="truncate text-xs text-muted-foreground">

@@ -59,7 +59,7 @@ export function CartTable({ items, lastProductId, onQtyChange, onRemove }: CartT
             }}
             className={cn(
               "border-b transition-colors last:border-0",
-              item.productId === lastProductId && "bg-primary/5",
+              item.productId === lastProductId && "bg-highlight/10 shadow-[inset_3px_0_0_var(--color-highlight)]",
             )}
           >
             <td className="hidden px-2 py-2 xl:px-3 text-muted-foreground tabular-nums xl:table-cell">{index + 1}</td>

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2Icon, StoreIcon } from "lucide-react";
+import { Loader2Icon } from "lucide-react";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -48,9 +49,7 @@ export default function LoginPage() {
     <main className="flex flex-1 items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
-          <div className="mx-auto mb-2 flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <StoreIcon className="size-5" />
-          </div>
+          <Logo size={64} className="mx-auto mb-2 rounded-2xl shadow-sm" />
           <CardTitle className="text-xl">POS Minimarket</CardTitle>
           <CardDescription>Masuk untuk mulai berjualan</CardDescription>
         </CardHeader>
