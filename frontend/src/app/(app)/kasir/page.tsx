@@ -1,0 +1,313 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BanknoteIcon, Loader2Icon, ScanBarcodeIcon, SearchIcon, XIcon } from "lucide-react";
+import { toast } from "sonner";
+import { CartTable } from "@/components/kasir/cart-table";
+import { PaymentDialog } from "@/components/kasir/payment-dialog";
+import { ProductSearchDialog } from "@/components/kasir/product-search-dialog";
+import { useCart } from "@/components/kasir/use-cart";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
+import { Separator } from "@/components/ui/separator";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { ApiError, api } from "@/lib/api";
+import { formatNumber, formatRupiah } from "@/lib/format";
+import { useOutlet } from "@/lib/outlet";
+
+/** Pesan untuk kode error dari ProductLookupService (lihat spec Fase 2 bagian 4.5). */
+function lookupErrorMessage(error: unknown, code: string): string {
+  if (!(error instanceof ApiError)) return "Terjadi kesalahan.";
+  switch (error.code) {
+    case "BARCODE_NOT_FOUND":
+      return `Barcode ${code} tidak terdaftar.`;
+    case "PRODUCT_NOT_FOUND":
+      return "Produk tidak ditemukan.";
+    case "PRODUCT_INACTIVE":
+      return "Produk ini sudah tidak dijual (nonaktif).";
+    case "PRICE_NOT_SET":
+      return "Harga produk ini di gerai ini belum diisi. Hubungi kepala toko.";
+    case "NETWORK_ERROR":
+      return "Tidak bisa terhubung ke server.";
+    default:
+      return error.message;
+  }
+}
+
+/** Bunyi pendek saat scan gagal, supaya kasir sadar tanpa harus melihat layar. */
+function beepError() {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.value = 220;
+    gain.gain.value = 0.05;
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.25);
+    osc.onended = () => void ctx.close();
+  } catch {
+    // Browser tanpa Web Audio: cukup notifikasi visual.
+  }
+}
+
+/** "3*8996001600146" berarti 3 buah barang dengan barcode itu. */
+function parseScan(raw: string): { code: string; qty: number } {
+  const match = raw.match(/^(\d{1,4})\s*[*xX]\s*(\S+)$/);
+  if (match) return { qty: Math.max(1, Number.parseInt(match[1], 10)), code: match[2] };
+  return { qty: 1, code: raw };
+}
+
+export default function KasirPage() {
+  const { outlet, missing } = useOutlet();
+  const cart = useCart();
+  const addToCart = cart.add;
+  const scanRef = useRef<HTMLInputElement>(null);
+  const [scan, setScan] = useState("");
+  const [pending, setPending] = useState(0);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+
+  const anyDialogOpen = searchOpen || payOpen || cancelOpen;
+  const outletId = outlet?.id;
+
+  const focusScan = useCallback(() => {
+    requestAnimationFrame(() => scanRef.current?.focus());
+  }, []);
+
+  const lookupAndAdd = useCallback(
+    async (query: { barcode?: string; product_id?: number }, qty: number, label: string) => {
+      if (!outletId) {
+        toast.error("Gerai belum siap. Tunggu sebentar lalu coba lagi.");
+        return;
+      }
+      setPending((n) => n + 1);
+      try {
+        const { data } = await api.lookup({ ...query, outlet_id: outletId });
+        addToCart(data, qty);
+      } catch (error) {
+        beepError();
+        toast.error(lookupErrorMessage(error, label));
+      } finally {
+        setPending((n) => n - 1);
+      }
+    },
+    [outletId, addToCart],
+  );
+
+  function onScanSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    const raw = scan.trim();
+    if (!raw) return;
+    // Kosongkan input segera supaya scan berikutnya tidak tertumpuk.
+    setScan("");
+    const { code, qty } = parseScan(raw);
+    void lookupAndAdd({ barcode: code }, qty, code);
+  }
+
+  // Pintasan keyboard. Kolom scan otomatis fokus lagi setiap dialog tertutup.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (anyDialogOpen) return;
+      if (event.key === "F2") {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (event.key === "F9") {
+        event.preventDefault();
+        if (cart.items.length > 0) setPayOpen(true);
+      } else if (event.key === "Escape") {
+        if (cart.items.length > 0) setCancelOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [anyDialogOpen, cart.items.length]);
+
+  useEffect(() => {
+    if (!anyDialogOpen) focusScan();
+  }, [anyDialogOpen, focusScan]);
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+        <SidebarTrigger className="-ml-1" />
+        <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
+        <h1 className="font-semibold">Kasir</h1>
+        {outlet && <Badge variant="secondary">{outlet.code}</Badge>}
+        <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300">
+          Mode demo
+        </Badge>
+        <div className="ml-auto">
+          <ThemeToggle />
+        </div>
+      </header>
+
+      {missing && (
+        <div className="border-b bg-destructive/10 px-4 py-2 text-sm text-destructive">
+          Belum ada gerai aktif. Admin perlu membuat atau mengaktifkan gerai terlebih dahulu.
+        </div>
+      )}
+
+      <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 md:grid-cols-[minmax(0,1fr)_260px] md:overflow-hidden xl:grid-cols-[minmax(0,1fr)_340px]">
+        {/* Kiri: scan + keranjang */}
+        <section className="flex min-h-[320px] min-w-0 flex-col gap-3">
+          <form onSubmit={onScanSubmit} className="flex gap-2">
+            <div className="relative flex-1">
+              <ScanBarcodeIcon className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                ref={scanRef}
+                autoFocus
+                autoComplete="off"
+                aria-label="Scan barcode"
+                placeholder="Scan barcode atau ketik kode lalu Enter (contoh: 3*8996001600146)"
+                className="h-12 pl-11 text-base"
+                value={scan}
+                onChange={(e) => setScan(e.target.value)}
+                disabled={!outletId}
+              />
+              {pending > 0 && (
+                <Loader2Icon className="absolute top-1/2 right-3 size-5 -translate-y-1/2 animate-spin text-muted-foreground" />
+              )}
+            </div>
+            <Button type="button" variant="outline" className="h-12 px-4" onClick={() => setSearchOpen(true)}>
+              <SearchIcon />
+              Cari
+              <Kbd>F2</Kbd>
+            </Button>
+          </form>
+
+          <div className="min-h-0 flex-1 overflow-auto rounded-xl border bg-card">
+            <CartTable
+              items={cart.items}
+              lastProductId={cart.lastProductId}
+              onQtyChange={cart.setQty}
+              onRemove={cart.remove}
+            />
+          </div>
+        </section>
+
+        {/* Kanan: ringkasan + bayar */}
+        <aside className="flex flex-col gap-3">
+          <div className="rounded-xl border bg-card p-4">
+            <div className="text-sm text-muted-foreground">Total belanja</div>
+            <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums xl:text-4xl">{formatRupiah(cart.total)}</div>
+            <Separator className="my-4" />
+            <dl className="grid gap-2 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Jenis barang</dt>
+                <dd className="tabular-nums">{formatNumber(cart.items.length)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Jumlah barang</dt>
+                <dd className="tabular-nums">{formatNumber(cart.itemCount)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Diskon promo</dt>
+                <dd className="text-muted-foreground">—</dd>
+              </div>
+            </dl>
+          </div>
+
+          <Button
+            size="lg"
+            className="h-14 text-base"
+            disabled={cart.items.length === 0}
+            onClick={() => setPayOpen(true)}
+          >
+            <BanknoteIcon className="size-5" />
+            Bayar
+            <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground">F9</Kbd>
+          </Button>
+          <Button
+            variant="outline"
+            className="h-10"
+            disabled={cart.items.length === 0}
+            onClick={() => setCancelOpen(true)}
+          >
+            <XIcon />
+            Batalkan transaksi
+            <Kbd className="ml-1">Esc</Kbd>
+          </Button>
+
+          <div className="mt-auto hidden rounded-xl border border-dashed p-3 text-xs text-muted-foreground lg:block">
+            <div className="mb-1 font-medium text-foreground">Pintasan</div>
+            <div className="grid gap-1">
+              <span>
+                <Kbd>F2</Kbd> cari produk manual
+              </span>
+              <span>
+                <Kbd>F9</Kbd> bayar
+              </span>
+              <span>
+                <Kbd>Esc</Kbd> batalkan transaksi
+              </span>
+              <span>
+                <Kbd>3*kode</Kbd> scan dengan jumlah 3
+              </span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <ProductSearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        outletId={outletId}
+        onSelect={(product) => {
+          setSearchOpen(false);
+          void lookupAndAdd({ product_id: product.id }, 1, product.name);
+        }}
+      />
+
+      <PaymentDialog
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        total={cart.total}
+        itemCount={cart.itemCount}
+        onFinished={() => {
+          cart.clear();
+          toast.success("Transaksi selesai (demo, belum tersimpan).");
+        }}
+      />
+
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Batalkan transaksi?</DialogTitle>
+            <DialogDescription>
+              {formatNumber(cart.itemCount)} barang senilai {formatRupiah(cart.total)} akan dihapus dari keranjang.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelOpen(false)}>
+              Tidak
+            </Button>
+            <Button
+              variant="destructive"
+              autoFocus
+              onClick={() => {
+                cart.clear();
+                setCancelOpen(false);
+              }}
+            >
+              Ya, batalkan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
