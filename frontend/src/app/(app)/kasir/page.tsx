@@ -118,6 +118,38 @@ export default function KasirPage() {
     void lookupAndAdd({ barcode: code }, qty, code);
   }
 
+  /**
+   * Navigasi keranjang dari kolom scan, supaya fokus tetap di kolom scan dan
+   * scanner selalu bisa dipakai:
+   * - ↑ / ↓ pindah baris terpilih
+   * - Delete hapus baris terpilih
+   * - + / − ubah jumlah baris terpilih (hanya saat kolom scan kosong, supaya
+   *   tidak bentrok dengan kode yang sedang diketik)
+   */
+  function onScanKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    const hasSelection = cart.selectedItem !== null;
+    switch (event.key) {
+      case "ArrowUp":
+      case "ArrowDown":
+        event.preventDefault();
+        cart.moveSelection(event.key === "ArrowUp" ? -1 : 1);
+        return;
+      case "Delete":
+        if (scan === "" && hasSelection) {
+          event.preventDefault();
+          cart.removeSelected();
+        }
+        return;
+      case "+":
+      case "-":
+        if (scan === "" && hasSelection) {
+          event.preventDefault();
+          cart.adjustSelectedQty(event.key === "+" ? 1 : -1);
+        }
+        return;
+    }
+  }
+
   // Pintasan keyboard. Kolom scan otomatis fokus lagi setiap dialog tertutup.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -176,6 +208,7 @@ export default function KasirPage() {
                 className="h-12 pl-11 text-base"
                 value={scan}
                 onChange={(e) => setScan(e.target.value)}
+                onKeyDown={onScanKeyDown}
                 disabled={!outletId}
               />
               {pending > 0 && (
@@ -192,7 +225,11 @@ export default function KasirPage() {
           <div className="min-h-0 flex-1 overflow-auto rounded-xl border bg-card">
             <CartTable
               items={cart.items}
-              lastProductId={cart.lastProductId}
+              selectedId={cart.selectedId}
+              onSelect={(productId, refocus) => {
+                cart.select(productId);
+                if (refocus) focusScan();
+              }}
               onQtyChange={cart.setQty}
               onRemove={cart.remove}
             />
@@ -256,6 +293,15 @@ export default function KasirPage() {
               </span>
               <span>
                 <Kbd>3*kode</Kbd> scan dengan jumlah 3
+              </span>
+              <span>
+                <Kbd>↑</Kbd> <Kbd>↓</Kbd> pilih barang di keranjang
+              </span>
+              <span>
+                <Kbd>Del</Kbd> hapus barang terpilih
+              </span>
+              <span>
+                <Kbd>+</Kbd> <Kbd>−</Kbd> ubah jumlah barang terpilih
               </span>
             </div>
           </div>

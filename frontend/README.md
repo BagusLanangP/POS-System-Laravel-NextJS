@@ -34,6 +34,8 @@ Menu Produk, Stok, dan Laporan masih "segera".
 - Kolom scan selalu fokus. Scanner barcode bekerja seperti keyboard: kode lalu Enter.
 - `3*8996001600146` menambahkan 3 buah sekaligus.
 - `F2` cari produk manual, `F9` bayar, `Esc` batalkan transaksi.
+- `↑` `↓` pilih barang di keranjang, `Delete` hapus barang terpilih, `+` `−` ubah jumlahnya
+  (fokus tetap di kolom scan; `+`/`−`/`Delete` hanya aktif saat kolom scan kosong).
 - Error dari `GET /products/lookup` (`BARCODE_NOT_FOUND`, `PRODUCT_INACTIVE`,
   `PRICE_NOT_SET`, …) tampil sebagai notifikasi plus bunyi pendek.
 - **Mode demo:** pembayaran belum disimpan ke server. Endpoint penjualan dibuat di Fase 6.

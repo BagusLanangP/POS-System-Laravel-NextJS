@@ -10,20 +10,22 @@ import { MAX_QTY, type CartItem } from "./use-cart";
 
 interface CartTableProps {
   items: CartItem[];
-  lastProductId: number | null;
+  selectedId: number | null;
+  /** focusScan false saat yang diklik kotak qty, supaya kasir bisa mengetik jumlah */
+  onSelect: (productId: number, focusScan: boolean) => void;
   onQtyChange: (productId: number, qty: number) => void;
   onRemove: (productId: number) => void;
 }
 
-export function CartTable({ items, lastProductId, onQtyChange, onRemove }: CartTableProps) {
+export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }: CartTableProps) {
   const rowRefs = useRef(new Map<number, HTMLTableRowElement>());
 
-  // Gulir ke barang yang baru di-scan supaya kasir selalu melihatnya.
+  // Gulir ke baris terpilih (barang yang baru di-scan, atau hasil panah atas/bawah).
   useEffect(() => {
-    if (lastProductId !== null) {
-      rowRefs.current.get(lastProductId)?.scrollIntoView({ block: "nearest" });
+    if (selectedId !== null) {
+      rowRefs.current.get(selectedId)?.scrollIntoView({ block: "nearest" });
     }
-  }, [lastProductId, items]);
+  }, [selectedId, items]);
 
   if (items.length === 0) {
     return (
@@ -57,9 +59,12 @@ export function CartTable({ items, lastProductId, onQtyChange, onRemove }: CartT
               if (el) rowRefs.current.set(item.productId, el);
               else rowRefs.current.delete(item.productId);
             }}
+            data-selected={item.productId === selectedId || undefined}
+            onClick={(e) => onSelect(item.productId, !(e.target as HTMLElement).closest("input"))}
             className={cn(
-              "border-b transition-colors last:border-0",
-              item.productId === lastProductId && "bg-highlight/10 shadow-[inset_3px_0_0_var(--color-highlight)]",
+              "cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/50",
+              item.productId === selectedId &&
+                "bg-highlight/10 shadow-[inset_3px_0_0_var(--color-highlight)] hover:bg-highlight/15",
             )}
           >
             <td className="hidden px-2 py-2 xl:px-3 text-muted-foreground tabular-nums xl:table-cell">{index + 1}</td>
@@ -87,7 +92,14 @@ export function CartTable({ items, lastProductId, onQtyChange, onRemove }: CartT
                   inputMode="numeric"
                   className="h-7 w-12 px-1 text-center tabular-nums"
                   value={item.qty}
+                  // Pilih seluruh angka saat diklik, supaya angka baru menggantikan yang lama.
+                  // preventDefault di mouseup mencegah browser membatalkan pilihan itu.
                   onFocus={(e) => e.target.select()}
+                  onMouseUp={(e) => e.preventDefault()}
+                  onKeyDown={(e) => {
+                    // Selesai mengetik jumlah: kembali ke kolom scan.
+                    if (e.key === "Enter") onSelect(item.productId, true);
+                  }}
                   onChange={(e) => {
                     const qty = Number.parseInt(e.target.value.replace(/\D/g, ""), 10);
                     if (!Number.isNaN(qty) && qty > 0) onQtyChange(item.productId, Math.min(qty, MAX_QTY));
