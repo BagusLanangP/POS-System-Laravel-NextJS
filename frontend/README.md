@@ -44,7 +44,7 @@ Menu Produk, Stok, dan Laporan masih "segera".
 - **Pembayaran:** Tunai, QRIS, atau EDC (QRIS/EDC wajib nomor referensi). Transaksi disimpan
   ke `POST /api/v1/sales`; total dan kembalian di layar memakai angka dari server.
 - **Koneksi putus saat bayar:** transaksi yang belum dikonfirmasi disimpan di `localStorage`
-  (`pos.pendingCheckout`). Setelah refresh, layar menampilkan **Kirim ulang** dengan
+  (`pos.pendingCheckout.<userId>`, per kasir). Setelah refresh, layar menampilkan **Kirim ulang** dengan
   `client_uuid` yang sama, jadi transaksi tidak tercatat dua kali.
 
 ## Printer struk

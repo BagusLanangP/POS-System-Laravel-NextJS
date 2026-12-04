@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleCheckIcon, Loader2Icon, PrinterIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
 import { RupiahInput } from "@/components/kasir/rupiah-input";
-import { ApiError, type PaymentMethod, type Sale, type SalePayment } from "@/lib/api";
+import { isDefinitiveRejection } from "@/components/kasir/pending-checkout";
+import type { PaymentMethod, Sale, SalePayment } from "@/lib/api";
 import { formatNumber, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,11 @@ interface PaymentDialogProps {
   /** Total di layar; angka resmi datang dari server setelah tersimpan. */
   total: number;
   itemCount: number;
+  /**
+   * Pembayaran checkout tertunda (percobaan sebelumnya belum terkonfirmasi).
+   * Selama ada, isian pembayaran dikunci dan hanya bisa dikirim ulang apa adanya.
+   */
+  lockedPayment: SalePayment | null;
   /** Kirim transaksi ke server. Gagal jaringan: lempar ApiError status 0. */
   onSubmit: (payments: SalePayment[]) => Promise<Sale>;
   /** Transaksi tersimpan (dipanggil sekali, sebelum layar kembalian). */
@@ -54,6 +60,7 @@ export function PaymentDialog({
   onOpenChange,
   total,
   itemCount,
+  lockedPayment,
   onSubmit,
   onPaid,
   onReprint,
@@ -71,14 +78,21 @@ export function PaymentDialog({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setMethod("cash");
-      setCash(0);
-      setReference("");
-      setError(null);
+      setMethod(lockedPayment?.method ?? "cash");
+      setCash(lockedPayment?.method === "cash" ? lockedPayment.amount : 0);
+      setReference(lockedPayment?.reference_no ?? "");
+      setError(lockedPayment ? { message: "Percobaan sebelumnya belum terkonfirmasi. Kirim ulang dengan pembayaran yang sama.", retry: true } : null);
       setSale(null);
     }
   }
 
+  const locked = lockedPayment !== null;
+  const submitRef = useRef<HTMLButtonElement>(null);
+
+  // Isian terkunci tidak bisa difokus, jadi fokus pindah ke "Coba lagi" supaya Enter tetap jalan.
+  useEffect(() => {
+    if (open && locked && !busy && !sale) submitRef.current?.focus();
+  }, [open, locked, busy, sale]);
   const isCash = method === "cash";
   const amount = isCash ? cash : total;
   const change = cash - total;
@@ -95,7 +109,7 @@ export function PaymentDialog({
       setSale(saved);
       onPaid(saved);
     } catch (e) {
-      if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+      if (isDefinitiveRejection(e)) {
         setError({ message: e.message, retry: false });
       } else {
         setError({ message: "Tidak bisa terhubung ke server. Coba lagi.", retry: true });
@@ -147,7 +161,7 @@ export function PaymentDialog({
                   role="radio"
                   aria-checked={method === m.value}
                   variant={method === m.value ? "default" : "outline"}
-                  disabled={busy}
+                  disabled={busy || locked}
                   onClick={() => {
                     setMethod(m.value);
                     setError(null);
@@ -162,7 +176,7 @@ export function PaymentDialog({
               <>
                 <div className="grid gap-2">
                   <Label htmlFor="cash">Uang diterima</Label>
-                  <RupiahInput id="cash" autoFocus value={cash} onChange={setCash} disabled={busy} />
+                  <RupiahInput id="cash" autoFocus value={cash} onChange={setCash} disabled={busy || locked} />
                   <div className="flex flex-wrap gap-2">
                     {quickAmounts(total).map((value, index) => (
                       <Button
@@ -170,7 +184,7 @@ export function PaymentDialog({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={busy}
+                        disabled={busy || locked}
                         onClick={() => setCash(value)}
                       >
                         {index === 0 ? "Uang pas" : formatRupiah(value)}
@@ -203,7 +217,7 @@ export function PaymentDialog({
                   className="h-12 text-base"
                   placeholder={method === "qris" ? "Dari aplikasi QRIS" : "Dari slip EDC"}
                   value={reference}
-                  disabled={busy}
+                  disabled={busy || locked}
                   onChange={(e) => setReference(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">Jumlah dibayar sama dengan total, tanpa kembalian.</p>
@@ -220,7 +234,7 @@ export function PaymentDialog({
               <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
                 Kembali
               </Button>
-              <Button type="submit" disabled={!ready || busy}>
+              <Button ref={submitRef} type="submit" disabled={!ready || busy}>
                 {busy && <Loader2Icon className="animate-spin" />}
                 {error?.retry ? "Coba lagi" : "Selesaikan"} <Kbd className="ml-1">Enter</Kbd>
               </Button>

@@ -7,6 +7,7 @@ import { CartTable } from "@/components/kasir/cart-table";
 import { CloseShiftDialog } from "@/components/kasir/close-shift-dialog";
 import {
   clearPending,
+  isDefinitiveRejection,
   loadPending,
   savePending,
   toSaleBody,
@@ -129,10 +130,12 @@ export default function KasirPage() {
 }
 
 function CashierScreen() {
+  const { user } = useAuth();
+  const userId = user?.id ?? 0;
   const { outlet, missing } = useOutlet();
   const shifts = useShift(true);
   const shift = shifts.shift;
-  const [checkout, setCheckout] = useState<PendingCheckout | null>(() => loadPending());
+  const [checkout, setCheckout] = useState<PendingCheckout | null>(() => loadPending(userId));
   // Transaksi tertunda (belum dikonfirmasi server) mengunci keranjang sampai dikirim ulang atau dibatalkan.
   const canSell = shift !== null && !shift.stale && checkout === null;
   const cart = useCart(checkout?.cart);
@@ -183,25 +186,26 @@ function CashierScreen() {
    * (sukses atau ditolak 4xx).
    */
   async function sendCheckout(payments: SalePayment[]): Promise<Sale> {
-    const base: PendingCheckout = checkout ?? {
+    // Checkout tertunda dikirim ulang apa adanya (pembayaran tidak boleh berubah dengan UUID yang sama).
+    const next: PendingCheckout = checkout ?? {
       clientUuid: crypto.randomUUID(),
+      userId,
       shiftId: shift?.id ?? 0,
       items: cart.items.map((item) => ({ product_id: item.productId, qty: item.qty, barcode: item.barcode })),
       payments,
       cart: cart.items,
       createdAt: new Date().toISOString(),
     };
-    const next = { ...base, payments };
     savePending(next);
     setCheckout(next);
     try {
       const { data } = await api.createSale(toSaleBody(next));
-      clearPending();
+      clearPending(userId);
       setCheckout(null);
       return data;
     } catch (error) {
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-        clearPending();
+      if (isDefinitiveRejection(error)) {
+        clearPending(userId);
         setCheckout(null);
       }
       throw error;
@@ -221,11 +225,7 @@ function CashierScreen() {
       cart.clear();
       toast.success(`Transaksi ${sale.receipt_no} tersimpan.`);
     } catch (error) {
-      toast.error(
-        error instanceof ApiError && error.status >= 400 && error.status < 500
-          ? error.message
-          : "Tidak bisa terhubung ke server. Coba lagi.",
-      );
+      toast.error(isDefinitiveRejection(error) ? error.message : "Tidak bisa terhubung ke server. Coba lagi.");
     } finally {
       setResending(false);
     }
@@ -318,7 +318,10 @@ function CashierScreen() {
               <DropdownMenuItem disabled={!shift} onClick={() => setSalesOpen(true)}>
                 Transaksi shift ini
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={!shift || cart.items.length > 0} onClick={() => setCloseShiftOpen(true)}>
+              <DropdownMenuItem
+                disabled={!shift || cart.items.length > 0 || checkout !== null}
+                onClick={() => setCloseShiftOpen(true)}
+              >
                 Tutup shift
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -342,7 +345,14 @@ function CashierScreen() {
       {shift?.stale && (
         <div className="flex items-center gap-3 border-b bg-destructive/10 px-4 py-2 text-sm text-destructive">
           Shift ini dibuka di hari sebelumnya. Tutup shift dulu, lalu buka shift baru.
-          <Button size="sm" variant="destructive" className="ml-auto" onClick={() => setCloseShiftOpen(true)}>
+          <Button
+            size="sm"
+            variant="destructive"
+            className="ml-auto"
+            disabled={checkout !== null}
+            title={checkout ? "Kirim ulang atau batalkan transaksi tertunda dulu." : undefined}
+            onClick={() => setCloseShiftOpen(true)}
+          >
             Tutup shift
           </Button>
         </div>
@@ -524,6 +534,7 @@ function CashierScreen() {
         onOpenChange={setPayOpen}
         total={cart.total}
         itemCount={cart.itemCount}
+        lockedPayment={checkout?.payments[0] ?? null}
         onSubmit={sendCheckout}
         onPaid={(sale) => {
           cart.clear();
@@ -551,7 +562,7 @@ function CashierScreen() {
             <Button
               variant="destructive"
               onClick={() => {
-                clearPending();
+                clearPending(userId);
                 setCheckout(null);
                 setDiscardOpen(false);
               }}
