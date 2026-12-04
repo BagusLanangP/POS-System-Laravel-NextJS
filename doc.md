@@ -123,6 +123,10 @@ shifts             id, outlet_id, cashier_id, opened_at, closed_at,
 
 Partial unique index `UNIQUE(cashier_id) WHERE status='open'` membuat satu kasir hanya bisa punya satu shift terbuka.
 
+- Hanya role kasir yang membuka shift dan berjualan. Supervisor dan kepala toko boleh **menutup paksa** shift kasir di gerainya (catatan wajib, tercatat di audit `shift.closed` dengan `closed_by`).
+- **Hitung buta:** selama shift terbuka, kasir tidak melihat `expected_cash`/`difference`; angka itu baru tampil di respons tutup shift.
+- **Shift lewat hari:** shift yang dibuka sebelum tanggal bisnis hari ini (zona waktu gerai) ditandai `stale: true`, dan penjualan di shift itu ditolak `SHIFT_STALE` sampai shift ditutup.
+
 ### 4.5 Penjualan
 
 ```
@@ -137,6 +141,9 @@ sale_items         id, sale_id, product_id, product_name, barcode,   ← snapsho
 sale_payments      id, sale_id, method (cash|qris|edc), amount, reference_no
 receipt_sequences  outlet_id, business_date, last_number, PK(outlet_id, business_date)
 ```
+
+- `POST /sales` mengembalikan 201 untuk transaksi baru dan **200 dengan transaksi yang sama** kalau `client_uuid` sudah pernah dipakai kasir itu (kasir lain: `CLIENT_UUID_CONFLICT`). Frontend menyimpan checkout yang belum dikonfirmasi di `localStorage` dan mengirim ulang dengan UUID yang sama.
+- Respons sale berisi semua data struk (gerai, kasir, item, pembayaran, kembalian) tanpa `unit_cost`. Struk dicetak dari browser (`window.print`, kertas 58/80 mm), tanpa baris PPN.
 
 ### 4.6 Stok (Ledger)
 
@@ -252,9 +259,10 @@ PUT    /outlets/{id}/prices                     (bulk upsert)
 CRUD   /promos
 
 # Shift
+GET    /shifts                   (supervisor/kepala toko/admin; ?status=open|closed)
 GET    /shifts/current
-POST   /shifts/open
-POST   /shifts/{id}/close
+POST   /shifts                   (body: opening_cash)
+POST   /shifts/{id}/close        (body: counted_cash, closing_note)
 GET    /shifts/{id}/summary
 
 # Penjualan
@@ -322,7 +330,7 @@ Semua response memakai format yang konsisten, `{ data, meta, message }`. Error m
 | # | Pertanyaan | Rekomendasi |
 |---|---|---|
 | 1 | **Stok minus:** apakah transaksi boleh tetap jalan jika stok di sistem 0? | Boleh, tapi diberi flag/peringatan, karena di minimarket stok fisik sering lebih dulu ada daripada input penerimaan barang |
-| 2 | **Pajak (PPN):** apakah harga sudah termasuk pajak, atau pajak tidak perlu dimodelkan di MVP? | Harga sudah termasuk PPN, tanpa kolom pajak |
+| 2 | **Pajak (PPN):** apakah harga sudah termasuk pajak, atau pajak tidak perlu dimodelkan di MVP? | **Diputuskan 2026-12-04:** harga sudah termasuk PPN, tanpa kolom pajak. Toko belum PKP, jadi struk dan layar kasir **tidak menampilkan PPN** |
 | 3 | **Qty desimal:** apakah ada barang timbangan (kg)? | Kalau ada, `qty` bertipe `numeric(12,3)`; kalau tidak, integer |
 | 4 | **Mesin kasir/terminal:** apakah perlu entitas `registers`? | Shift per kasir dulu untuk MVP |
 | 5 | **Batas void:** cukup di shift yang masih terbuka, atau perlu juga void hari sebelumnya? | Hanya di shift yang masih terbuka |
