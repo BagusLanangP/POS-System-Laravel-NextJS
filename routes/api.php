@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\ProductBarcodeController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductLookupController;
 use App\Http\Controllers\Api\V1\StockController;
+use App\Http\Controllers\Api\V1\StockReceiptController;
 use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -38,5 +39,8 @@ Route::prefix('v1')->group(function (): void {
 
         // Stok
         Route::post('/outlets/{outlet}/stock/initial', [StockController::class, 'initialize']);
+        Route::get('/outlets/{outlet}/stock/receipts', [StockReceiptController::class, 'index']);
+        Route::post('/outlets/{outlet}/stock/receipts', [StockReceiptController::class, 'store']);
+        Route::get('/outlets/{outlet}/stock/receipts/{receipt}', [StockReceiptController::class, 'show']);
     });
 });

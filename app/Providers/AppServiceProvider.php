@@ -33,7 +33,7 @@ class AppServiceProvider extends ServiceProvider
         // ID di URL harus angka. Tanpa ini, /products/abc dikirim ke PostgreSQL
         // sebagai bigint lalu gagal dengan error 500, bukan 404.
         Route::patterns(array_fill_keys(
-            ['outlet', 'user', 'category', 'product', 'barcode'],
+            ['outlet', 'user', 'category', 'product', 'barcode', 'receipt', 'opname'],
             '[0-9]+',
         ));
 
