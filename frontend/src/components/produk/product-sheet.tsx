@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { BarcodeEditor, type BarcodeItem } from "@/components/produk/barcode-editor";
@@ -69,6 +69,7 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  const [barcodeInput, setBarcodeInput] = useState("");
 
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -78,6 +79,7 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
       setForm(product ? formFrom(product) : EMPTY_FORM);
       setBarcodes(product ? product.barcodes : []);
       setErrors({});
+      setBarcodeInput("");
       setFormKey((k) => k + 1);
     }
   }
@@ -85,13 +87,26 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
   const editing = current !== null;
   const currentId = current?.id;
 
+  // Produk yang sedang tampil di panel. Respons yang datang terlambat untuk produk lain diabaikan,
+  // supaya barcode produk A tidak muncul (lalu terhapus) di panel produk B.
+  const activeIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    activeIdRef.current = open ? (currentId ?? null) : null;
+  }, [open, currentId]);
+
   // Muat ulang produk saat panel ubah dibuka supaya barcode sesuai server.
   useEffect(() => {
     if (!open || currentId === undefined) return;
+    let cancelled = false;
     api
       .product(currentId)
-      .then(({ data }) => setBarcodes(data.barcodes))
+      .then(({ data }) => {
+        if (!cancelled) setBarcodes(data.barcodes);
+      })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [open, currentId]);
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
@@ -99,9 +114,12 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
     setErrors((e) => ({ ...e, [key === "categoryId" ? "category_id" : key]: "" }));
   }
 
-  async function reloadBarcodes(id: number) {
-    const { data } = await api.product(id);
+  async function reloadBarcodes(product: Product) {
+    const { data } = await api.product(product.id);
+    if (activeIdRef.current !== product.id) return;
     setBarcodes(data.barcodes);
+    // Kolom barcode di daftar ikut berubah, meski panel ditutup tanpa Simpan.
+    onSaved(product);
   }
 
   async function addBarcode(code: string) {
@@ -112,7 +130,7 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
     }
     try {
       await api.addBarcode(current.id, code, barcodes.length === 0);
-      await reloadBarcodes(current.id);
+      await reloadBarcodes(current);
     } catch (e) {
       setErrors((prev) => ({ ...prev, barcodes: fieldErrors(e).barcodes ?? (e as Error).message }));
       throw e;
@@ -125,7 +143,7 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
     setErrors((e) => ({ ...e, barcodes: "" }));
     try {
       await action();
-      await reloadBarcodes(current.id);
+      await reloadBarcodes(current);
     } catch (e) {
       setErrors((prev) => ({ ...prev, barcodes: (e as Error).message }));
     } finally {
@@ -191,6 +209,7 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
     if (again) {
       setForm({ ...EMPTY_FORM, categoryId: form.categoryId, unit: form.unit });
       setBarcodes([]);
+      setBarcodeInput("");
       setFormKey((k) => k + 1);
     } else {
       onOpenChange(false);
@@ -222,6 +241,11 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
 
   async function submit(again: boolean) {
     if (busy) return;
+    if (barcodeInput.trim() !== "") {
+      setErrors({ barcodes: "Tekan Enter untuk menambahkan barcode yang diketik, atau kosongkan kolomnya." });
+      document.getElementById("barcode")?.focus();
+      return;
+    }
     setBusy(true);
     setErrors({});
     try {
@@ -254,6 +278,8 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
             <Field label="Barcode" htmlFor="barcode" error={null}>
               <BarcodeEditor
                 items={barcodes}
+                input={barcodeInput}
+                onInputChange={setBarcodeInput}
                 onAdd={addBarcode}
                 onRemove={removeBarcode}
                 onPrimary={makePrimary}
