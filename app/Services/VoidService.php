@@ -17,6 +17,7 @@ use App\Repositories\Contracts\ShiftRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 /**
  * Void seluruh transaksi dengan persetujuan supervisor (doc.md 5.2): stok
@@ -86,25 +87,27 @@ class VoidService
 
     private function authorizeSupervisor(Sale $sale, string $username, string $pin): User
     {
-        $user = User::query()->where('username', $username)->first();
-        $key = $user ? 'void-pin:'.$user->id : null;
+        // Kunci berdasarkan username yang dikirim (bukan id user), supaya username
+        // fiktif terkunci dengan cara yang sama dan username asli tidak bisa ditebak.
+        $key = 'void-pin:'.Str::lower($username);
 
-        if ($key !== null && RateLimiter::tooManyAttempts($key, self::MAX_PIN_ATTEMPTS)) {
+        if (RateLimiter::tooManyAttempts($key, self::MAX_PIN_ATTEMPTS)) {
             $minutes = (int) ceil(RateLimiter::availableIn($key) / 60);
             throw new VoidPinLockedException("PIN supervisor terkunci. Coba lagi dalam {$minutes} menit.");
         }
 
-        $valid = $user !== null
+        $user = User::query()->where('username', $username)->first();
+        $eligible = $user !== null
             && $user->is_active
             && $user->role->canApproveVoid()
             && $user->outlet_id === $sale->outlet_id
-            && $user->pin_hash !== null
-            && Hash::check($pin, $user->pin_hash);
+            && $user->pin_hash !== null;
 
-        if (! $valid) {
-            if ($key !== null) {
-                RateLimiter::hit($key, self::PIN_LOCK_SECONDS);
-            }
+        // Hash::check selalu dijalankan supaya waktu respons tidak membedakan username.
+        $pinMatches = Hash::check($pin, $eligible ? $user->pin_hash : self::dummyHash());
+
+        if (! $eligible || ! $pinMatches) {
+            RateLimiter::hit($key, self::PIN_LOCK_SECONDS);
             $this->audit->record('void.pin_failed', $sale, ['supervisor_username' => $username]);
 
             throw new VoidAuthFailedException;
@@ -113,5 +116,12 @@ class VoidService
         RateLimiter::clear($key);
 
         return $user;
+    }
+
+    private static function dummyHash(): string
+    {
+        static $hash = null;
+
+        return $hash ??= Hash::make('void-pin-dummy');
     }
 }

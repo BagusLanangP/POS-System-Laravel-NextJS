@@ -156,7 +156,7 @@ it('locks the supervisor PIN after 5 failures', function () {
 
     expect($sale->fresh()->status->value)->toBe('completed');
 
-    RateLimiter::clear('void-pin:'.$this->supervisor->id);
+    RateLimiter::clear('void-pin:spv');
     $this->postJson("/api/v1/sales/{$sale->id}/void", ($this->voidBody)())->assertOk();
 });
 
@@ -210,4 +210,17 @@ it('shows void info on the sale detail', function () {
         ->assertJsonPath('data.void.approved_by.name', $this->supervisor->name);
 
     $this->getJson('/api/v1/sales')->assertOk()->assertJsonPath('data.0.void.reason', 'Salah scan barang');
+});
+
+it('locks unknown usernames the same way so real ones cannot be told apart', function () {
+    $sale = ($this->sell)();
+
+    foreach (range(1, 5) as $_) {
+        $this->postJson("/api/v1/sales/{$sale->id}/void", ($this->voidBody)(['supervisor_username' => 'tidakada']))
+            ->assertJsonPath('error.code', 'VOID_AUTH_FAILED');
+    }
+
+    $this->postJson("/api/v1/sales/{$sale->id}/void", ($this->voidBody)(['supervisor_username' => 'TidakAda']))
+        ->assertStatus(429)
+        ->assertJsonPath('error.code', 'VOID_PIN_LOCKED');
 });

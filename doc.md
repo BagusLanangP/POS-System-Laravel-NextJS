@@ -203,7 +203,7 @@ Alur di dalam satu `DB::transaction`:
 
 - Hanya **kasir yang membuat transaksi** yang bisa mengajukan void (`VOID_NOT_ALLOWED`, 403). Void selalu untuk seluruh transaksi.
 - Pada request yang sama, **supervisor atau kepala toko memasukkan username dan PIN**. Server memeriksa: user ada dan aktif, role boleh menyetujui void, gerai sama dengan transaksi, PIN sudah diatur dan benar. Kegagalan apa pun memberi satu pesan yang sama, `VOID_AUTH_FAILED` "Otorisasi supervisor gagal." (422), supaya username yang valid tidak bisa ditebak.
-- Setiap kegagalan dicatat di audit `void.pin_failed` (PIN tidak pernah dicatat). **5 kali gagal untuk satu supervisor mengunci PIN-nya 15 menit** (`VOID_PIN_LOCKED`, 429). Endpoint juga dibatasi 10 request per menit per user.
+- Setiap kegagalan dicatat di audit `void.pin_failed` (PIN tidak pernah dicatat). **5 kali gagal untuk satu username mengunci username itu 15 menit** (juga untuk username yang tidak ada, dan PIN selalu dicek dengan waktu yang sama, supaya username asli tidak bisa ditebak) (`VOID_PIN_LOCKED`, 429). Endpoint juga dibatasi 10 request per menit per user.
 - Batasan MVP: void hanya untuk transaksi **di shift yang masih terbuka** dan di hari bisnis yang sama (`VOID_WINDOW_CLOSED`, 422). Transaksi yang sudah di-void ditolak (`SALE_ALREADY_VOIDED`, 409).
 - Dampaknya, dalam satu transaksi DB (shift dikunci dulu, lalu sale): status berubah jadi `voided` beserta `voided_at`, `voided_by` (kasir), `void_approved_by` dan `void_reason`; movement `void` (qty positif, modal saat terjual) mengembalikan stok; `expected_cash` shift dikurangi uang tunai bersih transaksi (Σ tunai − kembalian); audit `sale.voided`.
 - Pengembalian uang QRIS/EDC dilakukan di luar sistem.
