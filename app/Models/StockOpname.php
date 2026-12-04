@@ -32,6 +32,17 @@ class StockOpname extends Model
     }
 
     /**
+     * Mutasi adjustment hasil opname (hanya baris yang selisihnya bukan nol).
+     *
+     * @return HasMany<StockMovement, $this>
+     */
+    public function movements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class, 'reference_id')
+            ->where('reference_type', 'stock_opname');
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function creator(): BelongsTo
