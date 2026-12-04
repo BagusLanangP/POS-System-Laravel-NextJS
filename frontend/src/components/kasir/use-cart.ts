@@ -110,8 +110,12 @@ function reducer(state: CartState, action: Action): CartState {
   }
 }
 
-export function useCart() {
-  const [state, dispatch] = useReducer(reducer, { items: [], selectedId: null });
+/** `initialItems`: keranjang yang dipulihkan dari checkout tertunda setelah refresh. */
+export function useCart(initialItems: CartItem[] = []) {
+  const [state, dispatch] = useReducer(reducer, {
+    items: initialItems,
+    selectedId: initialItems.at(-1)?.productId ?? null,
+  });
 
   const add = useCallback((product: LookupResult, qty = 1) => dispatch({ type: "add", product, qty }), []);
   const setQty = useCallback((productId: number, qty: number) => dispatch({ type: "setQty", productId, qty }), []);

@@ -5,6 +5,13 @@ import { BanknoteIcon, ClockIcon, Loader2Icon, LockIcon, MenuIcon, ScanBarcodeIc
 import { toast } from "sonner";
 import { CartTable } from "@/components/kasir/cart-table";
 import { CloseShiftDialog } from "@/components/kasir/close-shift-dialog";
+import {
+  clearPending,
+  loadPending,
+  savePending,
+  toSaleBody,
+  type PendingCheckout,
+} from "@/components/kasir/pending-checkout";
 import { OpenShiftDialog } from "@/components/kasir/open-shift-dialog";
 import { PaymentDialog } from "@/components/kasir/payment-dialog";
 import { ProductSearchDialog } from "@/components/kasir/product-search-dialog";
@@ -31,10 +38,11 @@ import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, type Sale, type SalePayment } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatNumber, formatRupiah } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
+import { cn } from "@/lib/utils";
 
 /** Pesan untuk kode error dari ProductLookupService (lihat spec Fase 2 bagian 4.5). */
 function lookupErrorMessage(error: unknown, code: string): string {
@@ -118,8 +126,10 @@ function CashierScreen() {
   const { outlet, missing } = useOutlet();
   const shifts = useShift(true);
   const shift = shifts.shift;
-  const canSell = shift !== null && !shift.stale;
-  const cart = useCart();
+  const [checkout, setCheckout] = useState<PendingCheckout | null>(() => loadPending());
+  // Transaksi tertunda (belum dikonfirmasi server) mengunci keranjang sampai dikirim ulang atau dibatalkan.
+  const canSell = shift !== null && !shift.stale && checkout === null;
+  const cart = useCart(checkout?.cart);
   const addToCart = cart.add;
   const scanRef = useRef<HTMLInputElement>(null);
   const [scan, setScan] = useState("");
@@ -128,9 +138,11 @@ function CashierScreen() {
   const [payOpen, setPayOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [closeShiftOpen, setCloseShiftOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const needsShift = !shifts.loading && shift === null && !shifts.error;
-  const anyDialogOpen = searchOpen || payOpen || cancelOpen || closeShiftOpen || needsShift;
+  const anyDialogOpen = searchOpen || payOpen || cancelOpen || closeShiftOpen || discardOpen || needsShift;
   const outletId = outlet?.id;
 
   const focusScan = useCallback(() => {
@@ -156,6 +168,61 @@ function CashierScreen() {
     },
     [outletId, addToCart],
   );
+
+  /**
+   * Simpan checkout tertunda dulu, baru kirim. UUID yang sama dipakai untuk
+   * setiap percobaan ulang; dihapus hanya kalau server sudah menjawab
+   * (sukses atau ditolak 4xx).
+   */
+  async function sendCheckout(payments: SalePayment[]): Promise<Sale> {
+    const base: PendingCheckout = checkout ?? {
+      clientUuid: crypto.randomUUID(),
+      shiftId: shift?.id ?? 0,
+      items: cart.items.map((item) => ({ product_id: item.productId, qty: item.qty, barcode: item.barcode })),
+      payments,
+      cart: cart.items,
+      createdAt: new Date().toISOString(),
+    };
+    const next = { ...base, payments };
+    savePending(next);
+    setCheckout(next);
+    try {
+      const { data } = await api.createSale(toSaleBody(next));
+      clearPending();
+      setCheckout(null);
+      return data;
+    } catch (error) {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        clearPending();
+        setCheckout(null);
+      }
+      throw error;
+    }
+  }
+
+  function printSale(sale: Sale, reprint: boolean) {
+    void sale;
+    void reprint;
+  }
+
+  async function resendPending() {
+    if (!checkout) return;
+    setResending(true);
+    try {
+      const sale = await sendCheckout(checkout.payments);
+      printSale(sale, false);
+      cart.clear();
+      toast.success(`Transaksi ${sale.receipt_no} tersimpan.`);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError && error.status >= 400 && error.status < 500
+          ? error.message
+          : "Tidak bisa terhubung ke server. Coba lagi.",
+      );
+    } finally {
+      setResending(false);
+    }
+  }
 
   function onScanSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -210,7 +277,7 @@ function CashierScreen() {
         event.preventDefault();
         if (cart.items.length > 0 && canSell) setPayOpen(true);
       } else if (event.key === "Escape") {
-        if (cart.items.length > 0) setCancelOpen(true);
+        if (cart.items.length > 0 && canSell) setCancelOpen(true);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -228,9 +295,6 @@ function CashierScreen() {
         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
         <h1 className="font-semibold">Kasir</h1>
         {outlet && <Badge variant="secondary">{outlet.code}</Badge>}
-        <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300">
-          Mode demo
-        </Badge>
         <div className="ml-auto flex items-center gap-2">
           {shift && (
             <span className="hidden items-center gap-1 text-sm text-muted-foreground sm:flex">
@@ -259,6 +323,20 @@ function CashierScreen() {
           <Button size="sm" variant="destructive" className="ml-auto" onClick={() => setCloseShiftOpen(true)}>
             Tutup shift
           </Button>
+        </div>
+      )}
+      {checkout && !payOpen && (
+        <div className="flex flex-wrap items-center gap-3 border-b bg-amber-500/10 px-4 py-2 text-sm text-amber-800 dark:text-amber-200">
+          Transaksi sebelumnya belum terkonfirmasi server. Kirim ulang supaya tidak tercatat dua kali.
+          <div className="ml-auto flex gap-2">
+            <Button size="sm" variant="outline" disabled={resending} onClick={() => setDiscardOpen(true)}>
+              Batalkan
+            </Button>
+            <Button size="sm" disabled={resending} onClick={() => void resendPending()}>
+              {resending && <Loader2Icon className="animate-spin" />}
+              Kirim ulang
+            </Button>
+          </div>
         </div>
       )}
       {shifts.error && (
@@ -305,7 +383,12 @@ function CashierScreen() {
             </Button>
           </form>
 
-          <div className="min-h-0 flex-1 overflow-auto rounded-xl border bg-card">
+          <div
+            className={cn(
+              "min-h-0 flex-1 overflow-auto rounded-xl border bg-card",
+              checkout && "pointer-events-none opacity-60",
+            )}
+          >
             <CartTable
               items={cart.items}
               selectedId={cart.selectedId}
@@ -358,7 +441,7 @@ function CashierScreen() {
           <Button
             variant="outline"
             className="h-10"
-            disabled={cart.items.length === 0}
+            disabled={cart.items.length === 0 || checkout !== null}
             onClick={() => setCancelOpen(true)}
           >
             <XIcon />
@@ -419,11 +502,41 @@ function CashierScreen() {
         onOpenChange={setPayOpen}
         total={cart.total}
         itemCount={cart.itemCount}
-        onFinished={() => {
+        onSubmit={sendCheckout}
+        onPaid={(sale) => {
           cart.clear();
-          toast.success("Transaksi selesai (demo, belum tersimpan).");
+          printSale(sale, false);
         }}
+        onReprint={(sale) => printSale(sale, true)}
+        onFinished={focusScan}
       />
+
+      <Dialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Yakin transaksi ini tidak tersimpan?</DialogTitle>
+            <DialogDescription>
+              Periksa dulu daftar transaksi shift. Kalau ternyata sudah tersimpan dan Anda membayar ulang, transaksi
+              akan tercatat dua kali.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDiscardOpen(false)}>
+              Tidak
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                clearPending();
+                setCheckout(null);
+                setDiscardOpen(false);
+              }}
+            >
+              Ya, lanjutkan tanpa kirim
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <DialogContent className="sm:max-w-sm">

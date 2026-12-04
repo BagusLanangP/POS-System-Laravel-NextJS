@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleCheckIcon, Loader2Icon, PrinterIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,16 +14,32 @@ import {
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
+import { RupiahInput } from "@/components/kasir/rupiah-input";
+import { ApiError, type PaymentMethod, type Sale, type SalePayment } from "@/lib/api";
 import { formatNumber, formatRupiah } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 interface PaymentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Total di layar; angka resmi datang dari server setelah tersimpan. */
   total: number;
   itemCount: number;
-  /** Dipanggil setelah kasir menutup layar kembalian */
+  /** Kirim transaksi ke server. Gagal jaringan: lempar ApiError status 0. */
+  onSubmit: (payments: SalePayment[]) => Promise<Sale>;
+  /** Transaksi tersimpan (dipanggil sekali, sebelum layar kembalian). */
+  onPaid: (sale: Sale) => void;
+  /** Cetak ulang struk transaksi yang baru selesai. */
+  onReprint: (sale: Sale) => void;
+  /** Dipanggil setelah kasir menutup layar kembalian. */
   onFinished: () => void;
 }
+
+const METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: "cash", label: "Tunai" },
+  { value: "qris", label: "QRIS" },
+  { value: "edc", label: "EDC" },
+];
 
 /** Nominal cepat: uang pas, lalu pembulatan ke pecahan uang yang umum. */
 function quickAmounts(total: number): number[] {
@@ -33,25 +49,60 @@ function quickAmounts(total: number): number[] {
   return [...amounts].filter((a) => a >= total && a > 0).sort((a, b) => a - b).slice(0, 5);
 }
 
-export function PaymentDialog({ open, onOpenChange, total, itemCount, onFinished }: PaymentDialogProps) {
+export function PaymentDialog({
+  open,
+  onOpenChange,
+  total,
+  itemCount,
+  onSubmit,
+  onPaid,
+  onReprint,
+  onFinished,
+}: PaymentDialogProps) {
+  const [method, setMethod] = useState<PaymentMethod>("cash");
   const [cash, setCash] = useState(0);
-  const [done, setDone] = useState(false);
+  const [reference, setReference] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
+  const [sale, setSale] = useState<Sale | null>(null);
 
   // Mulai bersih setiap kali dialog dibuka.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
+      setMethod("cash");
       setCash(0);
-      setDone(false);
+      setReference("");
+      setError(null);
+      setSale(null);
     }
   }
 
+  const isCash = method === "cash";
+  const amount = isCash ? cash : total;
   const change = cash - total;
-  const enough = cash >= total && total > 0;
+  const ready = total > 0 && (isCash ? cash >= total : reference.trim() !== "");
 
-  function confirm() {
-    if (enough) setDone(true);
+  async function submit() {
+    if (!ready || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await onSubmit([
+        { method, amount, reference_no: isCash ? null : reference.trim() },
+      ]);
+      setSale(saved);
+      onPaid(saved);
+    } catch (e) {
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+        setError({ message: e.message, retry: false });
+      } else {
+        setError({ message: "Tidak bisa terhubung ke server. Coba lagi.", retry: true });
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   function finish() {
@@ -63,22 +114,23 @@ export function PaymentDialog({ open, onOpenChange, total, itemCount, onFinished
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        // Setelah dibayar, menutup dialog berarti transaksi selesai.
-        if (!next && done) finish();
+        if (busy) return;
+        // Setelah tersimpan, menutup dialog berarti transaksi selesai.
+        if (!next && sale) finish();
         else onOpenChange(next);
       }}
     >
       <DialogContent className="sm:max-w-md">
-        {!done ? (
+        {!sale ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              confirm();
+              void submit();
             }}
             className="grid gap-4"
           >
             <DialogHeader>
-              <DialogTitle>Pembayaran tunai</DialogTitle>
+              <DialogTitle>Pembayaran</DialogTitle>
               <DialogDescription>{formatNumber(itemCount)} barang</DialogDescription>
             </DialogHeader>
 
@@ -87,54 +139,90 @@ export function PaymentDialog({ open, onOpenChange, total, itemCount, onFinished
               <div className="text-3xl font-bold tabular-nums">{formatRupiah(total)}</div>
             </div>
 
-            <div className="grid gap-2">
-              <Label htmlFor="cash">Uang diterima</Label>
-              <div className="relative">
-                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground">
-                  Rp
-                </span>
-                <Input
-                  id="cash"
-                  autoFocus
-                  inputMode="numeric"
-                  autoComplete="off"
-                  className="h-12 pl-10 text-right text-xl font-semibold tabular-nums"
-                  value={cash ? formatNumber(cash) : ""}
-                  placeholder="0"
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, "").slice(0, 12);
-                    setCash(digits ? Number.parseInt(digits, 10) : 0);
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Metode bayar">
+              {METHODS.map((m) => (
+                <Button
+                  key={m.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === m.value}
+                  variant={method === m.value ? "default" : "outline"}
+                  disabled={busy}
+                  onClick={() => {
+                    setMethod(m.value);
+                    setError(null);
                   }}
-                />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {quickAmounts(total).map((amount, index) => (
-                  <Button key={amount} type="button" variant="outline" size="sm" onClick={() => setCash(amount)}>
-                    {index === 0 ? "Uang pas" : formatRupiah(amount)}
-                  </Button>
-                ))}
-              </div>
+                >
+                  {m.label}
+                </Button>
+              ))}
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <span className="text-sm text-muted-foreground">Kembalian</span>
-              <span
-                className={
-                  enough
-                    ? "text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"
-                    : "text-sm text-muted-foreground"
-                }
-              >
-                {cash === 0 ? "—" : enough ? formatRupiah(change) : `Kurang ${formatRupiah(-change)}`}
-              </span>
-            </div>
+            {isCash ? (
+              <>
+                <div className="grid gap-2">
+                  <Label htmlFor="cash">Uang diterima</Label>
+                  <RupiahInput id="cash" autoFocus value={cash} onChange={setCash} disabled={busy} />
+                  <div className="flex flex-wrap gap-2">
+                    {quickAmounts(total).map((value, index) => (
+                      <Button
+                        key={value}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => setCash(value)}
+                      >
+                        {index === 0 ? "Uang pas" : formatRupiah(value)}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between rounded-lg border p-3">
+                  <span className="text-sm text-muted-foreground">Kembalian</span>
+                  <span
+                    className={cn(
+                      cash >= total && total > 0
+                        ? "text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"
+                        : "text-sm text-muted-foreground",
+                    )}
+                  >
+                    {cash === 0 ? "—" : cash >= total ? formatRupiah(change) : `Kurang ${formatRupiah(-change)}`}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="grid gap-2">
+                <Label htmlFor="reference">No. referensi {method === "qris" ? "QRIS" : "EDC"}</Label>
+                <Input
+                  id="reference"
+                  autoFocus
+                  autoComplete="off"
+                  maxLength={100}
+                  className="h-12 text-base"
+                  placeholder={method === "qris" ? "Dari aplikasi QRIS" : "Dari slip EDC"}
+                  value={reference}
+                  disabled={busy}
+                  onChange={(e) => setReference(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">Jumlah dibayar sama dengan total, tanpa kembalian.</p>
+              </div>
+            )}
+
+            {error && (
+              <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                {error.message}
+              </p>
+            )}
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
                 Kembali
               </Button>
-              <Button type="submit" disabled={!enough}>
-                Selesaikan <Kbd className="ml-1">Enter</Kbd>
+              <Button type="submit" disabled={!ready || busy}>
+                {busy && <Loader2Icon className="animate-spin" />}
+                {error?.retry ? "Coba lagi" : "Selesaikan"} <Kbd className="ml-1">Enter</Kbd>
               </Button>
             </DialogFooter>
           </form>
@@ -143,22 +231,24 @@ export function PaymentDialog({ open, onOpenChange, total, itemCount, onFinished
             <DialogHeader className="items-center text-center">
               <CircleCheckIcon className="mx-auto size-12 text-emerald-600 dark:text-emerald-400" />
               <DialogTitle className="text-center">Pembayaran selesai</DialogTitle>
-              <DialogDescription className="text-center">Berikan kembalian ke pembeli.</DialogDescription>
+              <DialogDescription className="text-center">No. struk {sale.receipt_no}</DialogDescription>
             </DialogHeader>
             <div className="rounded-lg bg-muted p-4 text-center">
               <div className="text-sm text-muted-foreground">Kembalian</div>
-              <div className="text-4xl font-bold tabular-nums">{formatRupiah(change)}</div>
+              <div className="text-4xl font-bold tabular-nums">{formatRupiah(sale.change_amount)}</div>
               <div className="mt-1 text-xs text-muted-foreground">
-                Diterima {formatRupiah(cash)} · Total {formatRupiah(total)}
+                Diterima {formatRupiah(sale.paid_total)} · Total {formatRupiah(sale.grand_total)}
               </div>
             </div>
-            <p className="flex items-start gap-2 rounded-md bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-              <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-              Mode demo: transaksi belum disimpan ke server. Penyimpanan dan cetak struk dibuat di Fase 6.
-            </p>
-            <Button autoFocus onClick={finish} size="lg" className="h-10">
-              Transaksi baru <Kbd className="ml-1">Enter</Kbd>
-            </Button>
+            <div className="grid grid-cols-[auto_1fr] gap-2">
+              <Button variant="outline" size="lg" className="h-10" onClick={() => onReprint(sale)}>
+                <PrinterIcon />
+                Cetak ulang
+              </Button>
+              <Button autoFocus onClick={finish} size="lg" className="h-10">
+                Transaksi baru <Kbd className="ml-1">Enter</Kbd>
+              </Button>
+            </div>
           </div>
         )}
       </DialogContent>
