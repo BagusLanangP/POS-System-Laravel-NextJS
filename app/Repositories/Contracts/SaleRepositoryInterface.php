@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\Sale;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface SaleRepositoryInterface
 {
@@ -27,4 +28,11 @@ interface SaleRepositoryInterface
      * @param  array<int, int>  $costByProduct  product_id => unit_cost
      */
     public function setItemCosts(Sale $sale, array $costByProduct): void;
+
+    /**
+     * Transaksi terbaru dulu, dengan outlet dan cashier dimuat. Filter null = tidak dibatasi.
+     *
+     * @return LengthAwarePaginator<int, Sale>
+     */
+    public function paginate(?int $outletId, ?int $cashierId, ?int $shiftId, int $perPage): LengthAwarePaginator;
 }

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\OutletPriceController;
 use App\Http\Controllers\Api\V1\ProductBarcodeController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductLookupController;
+use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\ShiftController;
 use App\Http\Controllers\Api\V1\StockController;
 use App\Http\Controllers\Api\V1\StockOpnameController;
@@ -44,6 +45,11 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/shifts/current', [ShiftController::class, 'current']);
         Route::post('/shifts', [ShiftController::class, 'store']);
         Route::post('/shifts/{shift}/close', [ShiftController::class, 'close']);
+
+        // Penjualan
+        Route::get('/sales', [SaleController::class, 'index']);
+        Route::post('/sales', [SaleController::class, 'store']);
+        Route::get('/sales/{sale}', [SaleController::class, 'show']);
 
         Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);
         Route::get('/outlets/{outlet}/stock/movements', [StockController::class, 'movements']);

@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Repositories\Contracts\SaleRepositoryInterface;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class SaleRepository implements SaleRepositoryInterface
 {
@@ -36,5 +37,16 @@ class SaleRepository implements SaleRepositoryInterface
                 ->where('product_id', $productId)
                 ->update(['unit_cost' => $unitCost]);
         }
+    }
+
+    public function paginate(?int $outletId, ?int $cashierId, ?int $shiftId, int $perPage): LengthAwarePaginator
+    {
+        return Sale::query()
+            ->with(['outlet', 'cashier'])
+            ->when($outletId !== null, fn ($q) => $q->where('outlet_id', $outletId))
+            ->when($cashierId !== null, fn ($q) => $q->where('cashier_id', $cashierId))
+            ->when($shiftId !== null, fn ($q) => $q->where('shift_id', $shiftId))
+            ->orderByDesc('id')
+            ->paginate($perPage);
     }
 }

@@ -6,6 +6,7 @@ use App\DTOs\PaymentInput;
 use App\DTOs\SaleItemInput;
 use App\DTOs\SaleResult;
 use App\Enums\PaymentMethod;
+use App\Enums\Role;
 use App\Enums\SaleStatus;
 use App\Exceptions\ClientUuidConflictException;
 use App\Exceptions\DomainException;
@@ -22,6 +23,7 @@ use App\Repositories\Contracts\ProductRepositoryInterface;
 use App\Repositories\Contracts\SaleRepositoryInterface;
 use App\Repositories\Contracts\ShiftRepositoryInterface;
 use App\Support\QueryErrors;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -64,6 +66,24 @@ class SaleService
         }
 
         return new SaleResult($this->loadDetail($sale), true);
+    }
+
+    /**
+     * Daftar transaksi sesuai hak user: kasir hanya miliknya (default shift
+     * aktifnya), supervisor/kepala toko gerainya, admin semua.
+     *
+     * @return LengthAwarePaginator<int, Sale>
+     */
+    public function paginate(User $user, ?int $shiftId, int $perPage): LengthAwarePaginator
+    {
+        if ($user->role === Role::Cashier) {
+            // Tanpa shift aktif dan tanpa shift_id: daftar kosong (shift_id 0 tidak pernah ada).
+            $shiftId ??= $this->shifts->findOpenForCashier($user->id)?->id ?? 0;
+
+            return $this->sales->paginate(null, $user->id, $shiftId, $perPage);
+        }
+
+        return $this->sales->paginate($user->isAdmin() ? null : $user->outlet_id, null, $shiftId, $perPage);
     }
 
     public function loadDetail(Sale $sale): Sale
