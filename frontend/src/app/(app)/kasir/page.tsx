@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BanknoteIcon, Loader2Icon, ScanBarcodeIcon, SearchIcon, XIcon } from "lucide-react";
+import { BanknoteIcon, ClockIcon, Loader2Icon, LockIcon, MenuIcon, ScanBarcodeIcon, SearchIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { CartTable } from "@/components/kasir/cart-table";
+import { CloseShiftDialog } from "@/components/kasir/close-shift-dialog";
+import { OpenShiftDialog } from "@/components/kasir/open-shift-dialog";
 import { PaymentDialog } from "@/components/kasir/payment-dialog";
 import { ProductSearchDialog } from "@/components/kasir/product-search-dialog";
 import { useCart } from "@/components/kasir/use-cart";
+import { useShift } from "@/components/kasir/use-shift";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,14 +21,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ApiError, api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { formatNumber, formatRupiah } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
-import { PPN_RATE_PERCENT } from "@/lib/pricing";
 
 /** Pesan untuk kode error dari ProductLookupService (lihat spec Fase 2 bagian 4.5). */
 function lookupErrorMessage(error: unknown, code: string): string {
@@ -71,8 +80,45 @@ function parseScan(raw: string): { code: string; qty: number } {
   return { qty: 1, code: raw };
 }
 
+/** Jam buka shift dalam zona waktu browser (PC kasir ada di gerai). */
+function formatTime(iso: string): string {
+  return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+}
+
 export default function KasirPage() {
+  const { user } = useAuth();
+  const isCashier = user?.role === "cashier";
+
+  if (user && !isCashier) {
+    return (
+      <div className="flex h-full flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
+          <h1 className="font-semibold">Kasir</h1>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
+        </header>
+        <div className="grid flex-1 place-items-center p-6">
+          <div className="max-w-sm rounded-xl border bg-card p-6 text-center">
+            <LockIcon className="mx-auto mb-3 size-8 text-muted-foreground" />
+            <p className="font-medium">Penjualan hanya bisa dilakukan dengan akun kasir.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Masuk dengan akun kasir untuk membuka shift dan berjualan.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return <CashierScreen />;
+}
+
+function CashierScreen() {
   const { outlet, missing } = useOutlet();
+  const shifts = useShift(true);
+  const shift = shifts.shift;
+  const canSell = shift !== null && !shift.stale;
   const cart = useCart();
   const addToCart = cart.add;
   const scanRef = useRef<HTMLInputElement>(null);
@@ -81,8 +127,10 @@ export default function KasirPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [closeShiftOpen, setCloseShiftOpen] = useState(false);
 
-  const anyDialogOpen = searchOpen || payOpen || cancelOpen;
+  const needsShift = !shifts.loading && shift === null && !shifts.error;
+  const anyDialogOpen = searchOpen || payOpen || cancelOpen || closeShiftOpen || needsShift;
   const outletId = outlet?.id;
 
   const focusScan = useCallback(() => {
@@ -160,14 +208,14 @@ export default function KasirPage() {
         setSearchOpen(true);
       } else if (event.key === "F9") {
         event.preventDefault();
-        if (cart.items.length > 0) setPayOpen(true);
+        if (cart.items.length > 0 && canSell) setPayOpen(true);
       } else if (event.key === "Escape") {
         if (cart.items.length > 0) setCancelOpen(true);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [anyDialogOpen, cart.items.length]);
+  }, [anyDialogOpen, cart.items.length, canSell]);
 
   useEffect(() => {
     if (!anyDialogOpen) focusScan();
@@ -183,10 +231,44 @@ export default function KasirPage() {
         <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300">
           Mode demo
         </Badge>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          {shift && (
+            <span className="hidden items-center gap-1 text-sm text-muted-foreground sm:flex">
+              <ClockIcon className="size-4" />
+              Shift dibuka {formatTime(shift.opened_at)}
+            </span>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" size="sm" aria-label="Menu kasir" />}>
+              <MenuIcon />
+              Menu
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              <DropdownMenuItem disabled={!shift || cart.items.length > 0} onClick={() => setCloseShiftOpen(true)}>
+                Tutup shift
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <ThemeToggle />
         </div>
       </header>
+
+      {shift?.stale && (
+        <div className="flex items-center gap-3 border-b bg-destructive/10 px-4 py-2 text-sm text-destructive">
+          Shift ini dibuka di hari sebelumnya. Tutup shift dulu, lalu buka shift baru.
+          <Button size="sm" variant="destructive" className="ml-auto" onClick={() => setCloseShiftOpen(true)}>
+            Tutup shift
+          </Button>
+        </div>
+      )}
+      {shifts.error && (
+        <div className="flex items-center gap-3 border-b bg-destructive/10 px-4 py-2 text-sm text-destructive">
+          {shifts.error}
+          <Button size="sm" variant="outline" className="ml-auto" onClick={() => void shifts.refresh()}>
+            Coba lagi
+          </Button>
+        </div>
+      )}
 
       {missing && (
         <div className="border-b bg-destructive/10 px-4 py-2 text-sm text-destructive">
@@ -210,13 +292,13 @@ export default function KasirPage() {
                 value={scan}
                 onChange={(e) => setScan(e.target.value)}
                 onKeyDown={onScanKeyDown}
-                disabled={!outletId}
+                disabled={!outletId || !canSell}
               />
               {pending > 0 && (
                 <Loader2Icon className="absolute top-1/2 right-3 size-5 -translate-y-1/2 animate-spin text-muted-foreground" />
               )}
             </div>
-            <Button type="button" variant="outline" className="h-12 px-4" onClick={() => setSearchOpen(true)}>
+            <Button type="button" variant="outline" className="h-12 px-4" disabled={!canSell} onClick={() => setSearchOpen(true)}>
               <SearchIcon />
               Cari
               <Kbd>F2</Kbd>
@@ -258,21 +340,15 @@ export default function KasirPage() {
               </div>
             </dl>
             <Separator className="my-4" />
-            <div className="grid gap-1 text-xs text-muted-foreground">
-              <span>
-                {formatNumber(cart.items.length)} jenis · {formatNumber(cart.itemCount)} barang
-              </span>
-              <div className="flex justify-between">
-                <span>Termasuk PPN {PPN_RATE_PERCENT}%</span>
-                <span className="tabular-nums">{formatRupiah(cart.ppn)}</span>
-              </div>
+            <div className="text-xs text-muted-foreground">
+              {formatNumber(cart.items.length)} jenis · {formatNumber(cart.itemCount)} barang
             </div>
           </div>
 
           <Button
             size="lg"
             className="h-14 text-base"
-            disabled={cart.items.length === 0}
+            disabled={cart.items.length === 0 || !canSell}
             onClick={() => setPayOpen(true)}
           >
             <BanknoteIcon className="size-5" />
@@ -318,6 +394,15 @@ export default function KasirPage() {
           </div>
         </aside>
       </div>
+
+      <OpenShiftDialog open={needsShift} onOpenShift={shifts.open} />
+
+      <CloseShiftDialog
+        open={closeShiftOpen}
+        onOpenChange={setCloseShiftOpen}
+        onCloseShift={shifts.close}
+        onDone={shifts.clear}
+      />
 
       <ProductSearchDialog
         open={searchOpen}

@@ -41,6 +41,66 @@ export interface ProductListItem {
   price?: number | null;
 }
 
+export interface Shift {
+  id: number;
+  outlet_id: number;
+  cashier: { id: number; name: string };
+  opened_at: string;
+  closed_at: string | null;
+  opening_cash: number;
+  /** Tidak dikirim ke kasir selama shift masih terbuka (hitung buta). */
+  expected_cash?: number;
+  counted_cash: number | null;
+  difference?: number | null;
+  status: "open" | "closed";
+  closing_note: string | null;
+  /** Shift dibuka di hari sebelumnya: harus ditutup dulu sebelum jualan. */
+  stale: boolean;
+}
+
+export type PaymentMethod = "cash" | "qris" | "edc";
+
+export interface SaleItem {
+  product_id: number;
+  product_name: string;
+  barcode: string | null;
+  qty: number;
+  unit_price: number;
+  discount_amount: number;
+  line_total: number;
+}
+
+export interface SalePayment {
+  method: PaymentMethod;
+  amount: number;
+  reference_no: string | null;
+}
+
+export interface Sale {
+  id: number;
+  receipt_no: string;
+  business_date: string;
+  created_at: string;
+  status: "completed" | "voided";
+  shift_id: number;
+  outlet: { code: string; name: string; address: string | null; phone: string | null; timezone: string };
+  cashier: { id: number; name: string };
+  /** Hanya ada di detail (bukan di daftar). */
+  items?: SaleItem[];
+  subtotal: number;
+  discount_total: number;
+  grand_total: number;
+  paid_total: number;
+  change_amount: number;
+  payments?: SalePayment[];
+}
+
+export interface CreateSaleBody {
+  client_uuid: string;
+  items: { product_id: number; qty: number; barcode: string | null }[];
+  payments: SalePayment[];
+}
+
 export interface PageMeta {
   current_page: number;
   per_page: number;
@@ -135,6 +195,16 @@ export const api = {
   outlets: () => request<Outlet[]>("GET", "/outlets", { query: { per_page: 100 } }),
   lookup: (query: { barcode?: string; product_id?: number; outlet_id?: number }) =>
     request<LookupResult>("GET", "/products/lookup", { query }),
+  currentShift: () => request<Shift | null>("GET", "/shifts/current"),
+  openShift: (openingCash: number) => request<Shift>("POST", "/shifts", { body: { opening_cash: openingCash } }),
+  closeShift: (id: number, countedCash: number, closingNote?: string) =>
+    request<Shift>("POST", `/shifts/${id}/close`, {
+      body: { counted_cash: countedCash, closing_note: closingNote || null },
+    }),
+  createSale: (body: CreateSaleBody) => request<Sale>("POST", "/sales", { body }),
+  sales: (query: { shift_id?: number; page?: number; per_page?: number } = {}) =>
+    request<Sale[]>("GET", "/sales", { query }),
+  sale: (id: number) => request<Sale>("GET", `/sales/${id}`),
   searchProducts: (search: string, outletId?: number) =>
     request<ProductListItem[]>("GET", "/products", {
       query: { search, is_active: 1, per_page: 20, outlet_id: outletId },

@@ -1,0 +1,132 @@
+"use client";
+
+import { useState } from "react";
+import { Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RupiahInput } from "@/components/kasir/rupiah-input";
+import type { CloseResult } from "@/components/kasir/use-shift";
+import { formatRupiah } from "@/lib/format";
+
+interface CloseShiftDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloseShift: (countedCash: number, note?: string) => Promise<CloseResult>;
+  /** Dipanggil setelah kasir menekan OK di layar hasil. */
+  onDone: () => void;
+}
+
+/**
+ * Hitung buta: angka yang seharusnya ada di laci baru ditampilkan setelah
+ * kasir memasukkan hasil hitungannya.
+ */
+export function CloseShiftDialog({ open, onOpenChange, onCloseShift, onDone }: CloseShiftDialogProps) {
+  const [cash, setCash] = useState(0);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<CloseResult | null>(null);
+
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setCash(0);
+      setNote("");
+      setError(null);
+      setResult(null);
+    }
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await onCloseShift(cash, note.trim() || undefined));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menutup shift.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function finish() {
+    onOpenChange(false);
+    onDone();
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && result) finish();
+        else if (!busy) onOpenChange(next);
+      }}
+    >
+      <DialogContent className="sm:max-w-sm">
+        {!result ? (
+          <form onSubmit={submit} className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>Tutup shift</DialogTitle>
+              <DialogDescription>Hitung semua uang di laci, lalu masukkan jumlahnya.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-2">
+              <Label htmlFor="counted-cash">Uang di laci</Label>
+              <RupiahInput id="counted-cash" autoFocus value={cash} onChange={setCash} disabled={busy} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="closing-note">Catatan (opsional)</Label>
+              <Input id="closing-note" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+                Kembali
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy && <Loader2Icon className="animate-spin" />}
+                Tutup shift
+              </Button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <div className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>Shift ditutup</DialogTitle>
+              <DialogDescription>Serahkan uang laci sesuai prosedur toko.</DialogDescription>
+            </DialogHeader>
+            <dl className="grid gap-2 rounded-lg bg-muted p-4 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Seharusnya</dt>
+                <dd className="tabular-nums">{formatRupiah(result.expected_cash)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Dihitung</dt>
+                <dd className="tabular-nums">{formatRupiah(result.counted_cash)}</dd>
+              </div>
+              <div className="flex justify-between font-semibold">
+                <dt>Selisih</dt>
+                <dd className={result.difference < 0 ? "text-destructive tabular-nums" : "tabular-nums"}>
+                  {formatRupiah(result.difference)}
+                </dd>
+              </div>
+            </dl>
+            <Button autoFocus onClick={finish}>
+              OK
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

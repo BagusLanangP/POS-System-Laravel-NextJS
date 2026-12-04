@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useReducer } from "react";
 import type { LookupResult } from "@/lib/api";
-import { includedPpn } from "@/lib/pricing";
 
 export interface CartItem {
   productId: number;
@@ -133,7 +132,6 @@ export function useCart() {
       subtotal,
       discount,
       total,
-      ppn: includedPpn(total),
     };
   }, [state.items]);
 
