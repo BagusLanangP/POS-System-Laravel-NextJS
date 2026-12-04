@@ -3,6 +3,7 @@
 use App\Enums\Role;
 use App\Models\Outlet;
 use App\Models\Product;
+use App\Models\StockBalance;
 
 it('returns the product and the price at the cashier outlet for a scanned barcode', function () {
     $outlet = Outlet::factory()->create();
@@ -25,6 +26,7 @@ it('returns the product and the price at the cashier outlet for a scanned barcod
                 'barcode' => '8996001600146',
                 'outlet_id' => $outlet->id,
                 'price' => 5000,
+                'stock' => 0,
                 'promo' => null,
             ],
             'meta' => null,
@@ -99,4 +101,28 @@ it('blocks a cashier from looking up prices at another outlet', function () {
     $this->getJson("/api/v1/products/lookup?barcode=111&outlet_id={$other->id}")
         ->assertForbidden()
         ->assertJsonPath('error.code', 'OUTLET_ACCESS_DENIED');
+});
+
+it('returns the outlet stock and still sells products with zero or negative stock', function () {
+    $outlet = Outlet::factory()->create();
+    $other = Outlet::factory()->create();
+    $p1 = Product::factory()->withBarcode('P1')->pricedAt($outlet, 5000)->create();
+    $p2 = Product::factory()->withBarcode('P2')->pricedAt($outlet, 3000)->create();
+    StockBalance::factory()->for($outlet)->for($p1)->state(['qty' => -2, 'avg_cost' => 4000])->create();
+    StockBalance::factory()->for($other)->for($p2)->state(['qty' => 50, 'avg_cost' => 2000])->create();
+    actingAsRole(Role::Cashier, $outlet);
+
+    $this->getJson('/api/v1/products/lookup?barcode=P1')
+        ->assertOk()
+        ->assertJsonPath('data.price', 5000)
+        ->assertJsonPath('data.stock', -2)
+        ->assertJsonMissingPath('data.avg_cost')
+        ->assertJsonMissingPath('data.unit_cost');
+
+    $this->getJson("/api/v1/products/lookup?product_id={$p2->id}")
+        ->assertOk()
+        ->assertJsonPath('data.price', 3000)
+        ->assertJsonPath('data.stock', 0)
+        ->assertJsonMissingPath('data.avg_cost')
+        ->assertJsonMissingPath('data.unit_cost');
 });

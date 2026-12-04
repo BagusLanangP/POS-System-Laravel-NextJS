@@ -29,6 +29,7 @@ class LookupResource extends JsonResource
             'barcode' => $this->resource->barcode,
             'outlet_id' => $this->resource->outletId,
             'price' => $this->resource->price,
+            'stock' => $this->resource->stock,
             'promo' => null,
         ];
     }
