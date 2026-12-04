@@ -196,3 +196,18 @@ it('validates the void body', function () {
         ->assertStatus(422)
         ->assertJsonValidationErrors(['reason', 'supervisor_username', 'supervisor_pin'], 'error.errors');
 });
+
+it('shows void info on the sale detail', function () {
+    $sale = ($this->sell)();
+    $this->getJson("/api/v1/sales/{$sale->id}")->assertOk()->assertJsonPath('data.void', null);
+
+    $this->postJson("/api/v1/sales/{$sale->id}/void", ($this->voidBody)())->assertOk();
+
+    $this->getJson("/api/v1/sales/{$sale->id}")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'voided')
+        ->assertJsonPath('data.void.voided_by.id', $this->cashier->id)
+        ->assertJsonPath('data.void.approved_by.name', $this->supervisor->name);
+
+    $this->getJson('/api/v1/sales')->assertOk()->assertJsonPath('data.0.void.reason', 'Salah scan barang');
+});
