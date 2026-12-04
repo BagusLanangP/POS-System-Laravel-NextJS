@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\PaymentMethod;
 use App\Enums\ShiftStatus;
 use App\Exceptions\ShiftAlreadyOpenException;
 use App\Exceptions\ShiftNotOpenException;
@@ -9,6 +10,7 @@ use App\Models\Shift;
 use App\Models\User;
 use App\Repositories\Contracts\ShiftRepositoryInterface;
 use App\Support\QueryErrors;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +28,32 @@ class ShiftService
     public function current(User $user): ?Shift
     {
         return $this->shifts->findOpenForCashier($user->id)?->load(['cashier', 'outlet']);
+    }
+
+    /**
+     * Supervisor dan kepala toko: shift gerainya. Admin: semua gerai.
+     *
+     * @return LengthAwarePaginator<int, Shift>
+     */
+    public function paginate(User $user, ?ShiftStatus $status, int $perPage): LengthAwarePaginator
+    {
+        return $this->shifts->paginate($user->isAdmin() ? null : $user->outlet_id, $status, $perPage);
+    }
+
+    /**
+     * @return array{shift: Shift, sales_count: int, totals_by_method: array<string, int>, cash_in: int, change_out: int}
+     */
+    public function summary(Shift $shift): array
+    {
+        $totals = $this->shifts->salesTotals($shift);
+
+        return [
+            'shift' => $shift->load(['cashier', 'outlet']),
+            'sales_count' => $totals['sales_count'],
+            'totals_by_method' => $totals['totals_by_method'],
+            'cash_in' => $totals['totals_by_method'][PaymentMethod::Cash->value],
+            'change_out' => $totals['change_out'],
+        ];
     }
 
     public function open(User $user, int $openingCash): Shift

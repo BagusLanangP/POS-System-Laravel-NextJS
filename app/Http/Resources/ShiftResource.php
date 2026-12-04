@@ -36,7 +36,7 @@ class ShiftResource extends JsonResource
             'difference' => $this->when($showExpected, $this->difference),
             'status' => $this->status->value,
             'closing_note' => $this->closing_note,
-            'stale' => false,
+            'stale' => $this->isStale(),
         ];
     }
 }

@@ -42,7 +42,9 @@ Route::prefix('v1')->group(function (): void {
 
         // Stok
         // Shift kasir
+        Route::get('/shifts', [ShiftController::class, 'index']);
         Route::get('/shifts/current', [ShiftController::class, 'current']);
+        Route::get('/shifts/{shift}/summary', [ShiftController::class, 'summary']);
         Route::post('/shifts', [ShiftController::class, 'store']);
         Route::post('/shifts/{shift}/close', [ShiftController::class, 'close']);
 
