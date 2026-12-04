@@ -2,8 +2,7 @@
 
 namespace App\Http\Resources;
 
-use App\Models\Outlet;
-use App\Models\StockBalance;
+use App\Http\Resources\Concerns\ChecksCostVisibility;
 use App\Models\StockMovement;
 use App\Models\StockReceipt;
 use Illuminate\Http\Request;
@@ -18,17 +17,14 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class StockReceiptResource extends JsonResource
 {
+    use ChecksCostVisibility;
+
     /**
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
     {
-        $outlet = $request->route('outlet');
-        if (! $outlet instanceof Outlet || $outlet->id !== $this->outlet_id) {
-            $outlet = Outlet::query()->findOrFail($this->outlet_id);
-        }
-
-        $canViewCost = (bool) $request->user()?->can('viewCost', [StockBalance::class, $outlet]);
+        $canViewCost = $this->canViewCost($request, $this->outlet_id);
 
         return [
             'id' => $this->id,

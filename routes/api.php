@@ -39,6 +39,8 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/outlets/{outlet}/prices/{product}', [OutletPriceController::class, 'destroy']);
 
         // Stok
+        Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);
+        Route::get('/outlets/{outlet}/stock/movements', [StockController::class, 'movements']);
         Route::post('/outlets/{outlet}/stock/initial', [StockController::class, 'initialize']);
         Route::get('/outlets/{outlet}/stock/receipts', [StockReceiptController::class, 'index']);
         Route::post('/outlets/{outlet}/stock/receipts', [StockReceiptController::class, 'store']);
