@@ -14,7 +14,9 @@ import {
 } from "@/components/kasir/pending-checkout";
 import { OpenShiftDialog } from "@/components/kasir/open-shift-dialog";
 import { PaymentDialog } from "@/components/kasir/payment-dialog";
+import { printReceipt } from "@/components/kasir/print-receipt";
 import { ProductSearchDialog } from "@/components/kasir/product-search-dialog";
+import { SalesListDialog } from "@/components/kasir/sales-list-dialog";
 import { useCart } from "@/components/kasir/use-cart";
 import { useShift } from "@/components/kasir/use-shift";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -32,6 +34,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -42,6 +47,7 @@ import { ApiError, api, type Sale, type SalePayment } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatNumber, formatRupiah } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
+import { getPaperWidth, setPaperWidth, type PaperWidth } from "@/lib/printer-settings";
 import { cn } from "@/lib/utils";
 
 /** Pesan untuk kode error dari ProductLookupService (lihat spec Fase 2 bagian 4.5). */
@@ -139,10 +145,12 @@ function CashierScreen() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [closeShiftOpen, setCloseShiftOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [paperWidth, setPaperWidthState] = useState<PaperWidth>(() => getPaperWidth());
   const [resending, setResending] = useState(false);
 
   const needsShift = !shifts.loading && shift === null && !shifts.error;
-  const anyDialogOpen = searchOpen || payOpen || cancelOpen || closeShiftOpen || discardOpen || needsShift;
+  const anyDialogOpen = searchOpen || payOpen || cancelOpen || closeShiftOpen || discardOpen || salesOpen || needsShift;
   const outletId = outlet?.id;
 
   const focusScan = useCallback(() => {
@@ -201,8 +209,7 @@ function CashierScreen() {
   }
 
   function printSale(sale: Sale, reprint: boolean) {
-    void sale;
-    void reprint;
+    printReceipt(sale, { reprint });
   }
 
   async function resendPending() {
@@ -308,9 +315,24 @@ function CashierScreen() {
               Menu
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-48">
+              <DropdownMenuItem disabled={!shift} onClick={() => setSalesOpen(true)}>
+                Transaksi shift ini
+              </DropdownMenuItem>
               <DropdownMenuItem disabled={!shift || cart.items.length > 0} onClick={() => setCloseShiftOpen(true)}>
                 Tutup shift
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup
+                value={String(paperWidth)}
+                onValueChange={(value) => {
+                  const width: PaperWidth = value === "58" ? 58 : 80;
+                  setPaperWidth(width);
+                  setPaperWidthState(width);
+                }}
+              >
+                <DropdownMenuRadioItem value="80">Kertas 80 mm</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="58">Kertas 58 mm</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
           <ThemeToggle />
@@ -510,6 +532,8 @@ function CashierScreen() {
         onReprint={(sale) => printSale(sale, true)}
         onFinished={focusScan}
       />
+
+      <SalesListDialog open={salesOpen} onOpenChange={setSalesOpen} onReprint={(sale) => printSale(sale, true)} />
 
       <Dialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <DialogContent className="sm:max-w-sm">

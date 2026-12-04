@@ -131,3 +131,25 @@
     @apply font-sans;
   }
 }
+/* Struk: hanya #receipt-print-root yang tercetak (components/kasir/print-receipt.tsx). */
+#receipt-print-root {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  #receipt-print-root,
+  #receipt-print-root * {
+    visibility: visible;
+  }
+
+  #receipt-print-root {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+}

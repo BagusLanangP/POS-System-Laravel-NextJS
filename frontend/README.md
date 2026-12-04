@@ -38,7 +38,30 @@ Menu Produk, Stok, dan Laporan masih "segera".
   (fokus tetap di kolom scan; `+`/`−`/`Delete` hanya aktif saat kolom scan kosong).
 - Error dari `GET /products/lookup` (`BARCODE_NOT_FOUND`, `PRODUCT_INACTIVE`,
   `PRICE_NOT_SET`, …) tampil sebagai notifikasi plus bunyi pendek.
-- **Mode demo:** pembayaran belum disimpan ke server. Endpoint penjualan dibuat di Fase 6.
+- **Shift:** hanya akun kasir yang bisa jualan. Kasir membuka shift (modal awal laci) sebelum
+  scan, dan menutupnya dari **Menu → Tutup shift** (hitung buta: angka seharusnya baru tampil
+  setelah uang laci dimasukkan).
+- **Pembayaran:** Tunai, QRIS, atau EDC (QRIS/EDC wajib nomor referensi). Transaksi disimpan
+  ke `POST /api/v1/sales`; total dan kembalian di layar memakai angka dari server.
+- **Koneksi putus saat bayar:** transaksi yang belum dikonfirmasi disimpan di `localStorage`
+  (`pos.pendingCheckout`). Setelah refresh, layar menampilkan **Kirim ulang** dengan
+  `client_uuid` yang sama, jadi transaksi tidak tercatat dua kali.
+
+## Printer struk
+
+Struk dicetak dari browser setelah pembayaran (dan bisa dicetak ulang dari
+**Menu → Transaksi shift ini**). Tidak ada baris PPN: toko belum PKP.
+
+1. Pasang driver printer thermal di Windows, lalu jadikan **printer default**.
+2. Pilih lebar kertas di **Menu → Kertas 58 mm / 80 mm** (disimpan per PC, default 80 mm).
+3. Supaya struk langsung keluar tanpa dialog print, jalankan Chrome dengan opsi
+   `--kiosk-printing`, misalnya buat shortcut:
+
+   ```
+   "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk-printing http://<alamat-server>:3100/kasir
+   ```
+
+   Tanpa opsi itu, kasir cukup menekan Enter di dialog print.
 
 ## Struktur
 
@@ -49,10 +72,11 @@ src/
 │   └── (app)/            halaman yang butuh login (sidebar + guard)
 │       └── kasir/        layar kasir
 ├── components/
-│   ├── kasir/            keranjang, dialog cari produk, dialog bayar
+│   ├── kasir/            keranjang, shift, dialog bayar, struk
 │   └── ui/               komponen shadcn/ui
 └── lib/
     ├── api.ts            klien API + tipe respons
     ├── auth.tsx          sesi login
+    ├── printer-settings.ts  lebar kertas struk (per PC)
     └── outlet.tsx        gerai aktif (admin: gerai aktif pertama)
 ```
