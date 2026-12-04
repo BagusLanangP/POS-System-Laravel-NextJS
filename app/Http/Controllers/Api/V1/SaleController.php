@@ -5,16 +5,21 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Sale\IndexSaleRequest;
 use App\Http\Requests\Sale\StoreSaleRequest;
+use App\Http\Requests\Sale\VoidSaleRequest;
 use App\Http\Resources\SaleResource;
 use App\Models\Sale;
 use App\Services\SaleService;
+use App\Services\VoidService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 
 class SaleController extends Controller
 {
-    public function __construct(private readonly SaleService $sales) {}
+    public function __construct(
+        private readonly SaleService $sales,
+        private readonly VoidService $voids,
+    ) {}
 
     public function index(IndexSaleRequest $request): JsonResponse
     {
@@ -37,5 +42,18 @@ class SaleController extends Controller
         Gate::authorize('view', $sale);
 
         return ApiResponse::success(new SaleResource($this->sales->loadDetail($sale)), 'Detail transaksi.');
+    }
+
+    public function void(VoidSaleRequest $request, Sale $sale): JsonResponse
+    {
+        $voided = $this->voids->void(
+            $request->user(),
+            $sale,
+            $request->reason(),
+            $request->supervisorUsername(),
+            $request->supervisorPin(),
+        );
+
+        return ApiResponse::success(new SaleResource($voided), 'Transaksi dibatalkan.');
     }
 }

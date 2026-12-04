@@ -52,6 +52,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/sales', [SaleController::class, 'index']);
         Route::post('/sales', [SaleController::class, 'store']);
         Route::get('/sales/{sale}', [SaleController::class, 'show']);
+        Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->middleware('throttle:void');
 
         Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);
         Route::get('/outlets/{outlet}/stock/movements', [StockController::class, 'movements']);

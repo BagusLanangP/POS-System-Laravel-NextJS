@@ -35,4 +35,11 @@ interface SaleRepositoryInterface
      * @return LengthAwarePaginator<int, Sale>
      */
     public function paginate(?int $outletId, ?int $cashierId, ?int $shiftId, int $perPage): LengthAwarePaginator;
+
+    public function lockById(int $id): Sale;
+
+    /**
+     * Isi kolom void (status, voided_at, voided_by, void_approved_by, void_reason) sekaligus.
+     */
+    public function markVoided(Sale $sale, int $voidedBy, int $approvedBy, string $reason): void;
 }

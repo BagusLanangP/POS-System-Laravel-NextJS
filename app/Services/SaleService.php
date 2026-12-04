@@ -88,7 +88,7 @@ class SaleService
 
     public function loadDetail(Sale $sale): Sale
     {
-        return $sale->load(['items', 'payments', 'outlet', 'cashier']);
+        return $sale->load(['items', 'payments', 'outlet', 'cashier', 'voidedBy', 'voidApprover']);
     }
 
     private function replay(User $cashier, string $clientUuid): ?SaleResult
