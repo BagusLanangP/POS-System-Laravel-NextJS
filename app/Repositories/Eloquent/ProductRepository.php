@@ -56,9 +56,13 @@ class ProductRepository extends BaseRepository implements ProductRepositoryInter
     {
         return Product::query()
             ->select('products.*', 'outlet_prices.price as price')
+            ->selectRaw('COALESCE(stock_balances.qty, 0) as stock')
             ->leftJoin('outlet_prices', fn ($join) => $join
                 ->on('outlet_prices.product_id', '=', 'products.id')
-                ->where('outlet_prices.outlet_id', $outletId));
+                ->where('outlet_prices.outlet_id', $outletId))
+            ->leftJoin('stock_balances', fn ($join) => $join
+                ->on('stock_balances.product_id', '=', 'products.id')
+                ->where('stock_balances.outlet_id', $outletId));
     }
 
     public function skuExists(string $sku): bool

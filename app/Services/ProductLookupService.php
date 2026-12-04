@@ -48,6 +48,12 @@ class ProductLookupService
             throw new PriceNotSetException;
         }
 
-        return new SellableProduct($product, $outletId, (int) $price, $barcode);
+        return new SellableProduct(
+            $product,
+            $outletId,
+            (int) $price,
+            (int) $product->getAttribute('stock'),
+            $barcode,
+        );
     }
 }
