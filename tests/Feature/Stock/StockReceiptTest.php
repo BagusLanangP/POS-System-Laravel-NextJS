@@ -183,6 +183,7 @@ it('lists and shows receipts of the outlet only', function () {
 
     $this->getJson($this->receiptsUrl.'?per_page=10')
         ->assertOk()
+        ->assertJsonPath('message', 'Daftar penerimaan barang.')
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.id', $second->id)
         ->assertJsonPath('data.1.id', $first->id)
@@ -195,6 +196,7 @@ it('lists and shows receipts of the outlet only', function () {
 
     $this->getJson("{$this->receiptsUrl}/{$first->id}")
         ->assertOk()
+        ->assertJsonPath('message', 'Detail penerimaan barang.')
         ->assertJsonPath('data.id', $first->id)
         ->assertJsonPath('data.supplier_name', 'A')
         ->assertJsonPath('data.items.0.sku', 'L-1')

@@ -155,9 +155,10 @@ stock_opname_items id, opname_id, product_id, system_qty, counted_qty, differenc
 
 - `stock_movements` adalah sumber kebenaran dan bersifat append-only (tidak pernah di-update atau dihapus).
 - `stock_balances` adalah cache yang diperbarui di transaksi DB yang sama, supaya cek stok tetap cepat. Isinya selalu bisa direkonsiliasi ulang dari ledger (`php artisan stock:reconcile {--outlet=} {--fix}`).
-- Modal (Fase 3) memakai rata-rata tertimbang: `stock_balances.avg_cost` berubah hanya saat barang masuk (`initial`, `receive`); kalau stok lama ≤ 0, modal langsung memakai harga masuk. Setiap mutasi menyimpan `unit_cost`; `initial`/`receive` wajib mengisinya (CHECK), mutasi lain mengambil `avg_cost` saat itu (`void` memakai modal saat terjual). `sale_items.unit_cost` menyimpan modal saat terjual untuk laporan laba.
+- Modal (Fase 3) memakai rata-rata tertimbang: `stock_balances.avg_cost` berubah hanya saat barang masuk (`initial`, `receive`); kalau stok lama ≤ 0 atau modal lama 0 (belum diketahui), modal langsung memakai harga masuk. Setiap mutasi menyimpan `unit_cost`; `initial`/`receive` wajib mengisinya (CHECK), mutasi lain mengambil `avg_cost` saat itu (`void` memakai modal saat terjual). `sale_items.unit_cost` menyimpan modal saat terjual untuk laporan laba.
 - Mutasi menunjuk dokumennya lewat `reference_type`/`reference_id`: `('stock_receipt', id)`, `('stock_opname', id)`, atau `('sale', id)`. Stok awal tanpa dokumen.
 - `stock_receipts`, `stock_opnames`, dan `stock_opname_items` append-only seperti ledger (trigger menolak UPDATE/DELETE). Salah input diperbaiki dengan opname baru.
+- Stock opname: Selisih dihitung dari saldo saat disimpan, jadi simpan opname per rak segera setelah rak itu dihitung.
 
 ### 4.7 Audit
 

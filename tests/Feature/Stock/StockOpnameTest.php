@@ -28,12 +28,13 @@ beforeEach(function () {
     ]);
 });
 
-it('computes the difference from stock at save time, not at count time', function () {
+it('computes the difference from stock at save time, after a sale that happened before the shelf was counted', function () {
     $p1 = Product::factory()->create(['sku' => 'M-1']);
     ($this->seed)($p1, 20, 3000);
     $user = actingAsRole(Role::StoreHead, $this->outlet);
 
-    // Kepala toko menghitung 18 saat saldo 20; sebelum disimpan, kasir menjual 1.
+    // Kasir menjual 1 sebelum rak ini dihitung: saldo sistem 20 → 19, lalu rak dihitung 18.
+    // Selisih = 18 − 19 = −1, saldo akhir 18.
     app(StockService::class)->recordSale($this->outlet->id, 1, [$p1->id => 1]);
 
     $response = $this->postJson($this->opnamesUrl, [
@@ -281,6 +282,7 @@ it('lists and shows opnames of the outlet only', function () {
 
     $this->getJson($this->opnamesUrl.'?per_page=10')
         ->assertOk()
+        ->assertJsonPath('message', 'Daftar stock opname.')
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.id', $second->id)
         ->assertJsonPath('data.1.id', $first->id)
@@ -295,6 +297,7 @@ it('lists and shows opnames of the outlet only', function () {
 
     $this->getJson("{$this->opnamesUrl}/{$first->id}")
         ->assertOk()
+        ->assertJsonPath('message', 'Detail stock opname.')
         ->assertJsonPath('data.id', $first->id)
         ->assertJsonPath('data.reason', 'Pertama')
         ->assertJsonPath('data.item_count', 1)

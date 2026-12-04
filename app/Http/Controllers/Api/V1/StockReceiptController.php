@@ -20,7 +20,7 @@ class StockReceiptController extends Controller
     {
         $paginator = $this->receipts->paginate($outlet, $request->perPage());
 
-        return ApiResponse::success(StockReceiptResource::collection($paginator->items()), paginator: $paginator);
+        return ApiResponse::success(StockReceiptResource::collection($paginator->items()), 'Daftar penerimaan barang.', paginator: $paginator);
     }
 
     public function store(StoreStockReceiptRequest $request, Outlet $outlet): JsonResponse
@@ -34,6 +34,6 @@ class StockReceiptController extends Controller
     {
         abort_if($receipt->outlet_id !== $outlet->id, 404);
 
-        return ApiResponse::success(new StockReceiptResource($this->receipts->loadDetail($receipt)));
+        return ApiResponse::success(new StockReceiptResource($this->receipts->loadDetail($receipt)), 'Detail penerimaan barang.');
     }
 }

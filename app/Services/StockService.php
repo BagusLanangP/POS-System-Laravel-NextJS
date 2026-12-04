@@ -16,6 +16,10 @@ use LogicException;
 /**
  * Satu-satunya pintu untuk mengubah stok: menulis stock_movements dan
  * memperbarui stock_balances (qty dan modal rata-rata) di transaksi yang sama.
+ *
+ * Satu transaksi sebaiknya memanggil StockService sekali saja. Kalau harus lebih dari sekali,
+ * kunci dulu gabungan semua product_id lewat StockRepositoryInterface::lockBalances
+ * (seperti StockOpnameService), supaya urutan kunci tetap naik dan tidak deadlock.
  */
 class StockService
 {
@@ -27,10 +31,11 @@ class StockService
     /**
      * Modal rata-rata tertimbang setelah barang masuk, dibulatkan ke rupiah.
      * Kalau stok saat ini nol atau minus, modal lama tidak bermakna: pakai modal masuk.
+     * Modal lama 0 berarti modal belum diketahui, jadi diganti modal masuk (tidak ikut dirata-rata).
      */
     public static function averageCost(int $currentQty, int $currentAvg, int $inQty, int $inCost): int
     {
-        if ($currentQty <= 0) {
+        if ($currentQty <= 0 || $currentAvg === 0) {
             return $inCost;
         }
 
@@ -39,6 +44,10 @@ class StockService
 
     /**
      * Terapkan mutasi stok. Semua baris tersimpan, atau tidak sama sekali.
+     *
+     * Satu transaksi sebaiknya memanggil StockService sekali saja. Kalau harus lebih dari sekali,
+     * kunci dulu gabungan semua product_id lewat StockRepositoryInterface::lockBalances
+     * (seperti StockOpnameService), supaya urutan kunci tetap naik dan tidak deadlock.
      *
      * @param  list<StockLine>  $lines
      * @return array<int, int> product_id => unit_cost yang dipakai (baris terakhir per produk)
@@ -54,6 +63,12 @@ class StockService
             if (self::requiresUnitCost($line->type) && $line->unitCost === null) {
                 throw new InvalidArgumentException(
                     "Mutasi {$line->type->value} untuk produk {$line->productId} wajib punya unit_cost."
+                );
+            }
+
+            if (! self::hasValidDirection($line)) {
+                throw new InvalidArgumentException(
+                    "Arah qty_change {$line->qtyChange} tidak sah untuk mutasi {$line->type->value} produk {$line->productId}."
                 );
             }
         }
@@ -154,6 +169,9 @@ class StockService
     {
         $lines = [];
         foreach ($qtyByProduct as $productId => $qty) {
+            if ($qty <= 0) {
+                throw new InvalidArgumentException("Qty terjual produk {$productId} harus lebih dari 0.");
+            }
             $lines[] = new StockLine($productId, StockMovementType::Sale, -$qty);
         }
 
@@ -169,10 +187,22 @@ class StockService
     {
         $lines = [];
         foreach ($items as $productId => $item) {
+            if ($item['qty'] <= 0) {
+                throw new InvalidArgumentException("Qty void produk {$productId} harus lebih dari 0.");
+            }
             $lines[] = new StockLine($productId, StockMovementType::Void, $item['qty'], $item['unit_cost']);
         }
 
         $this->apply($outletId, $lines, 'sale', $saleId);
+    }
+
+    private static function hasValidDirection(StockLine $line): bool
+    {
+        return match ($line->type) {
+            StockMovementType::Initial, StockMovementType::Receive, StockMovementType::Void => $line->qtyChange > 0,
+            StockMovementType::Sale => $line->qtyChange < 0,
+            StockMovementType::Adjustment => $line->qtyChange !== 0,
+        };
     }
 
     private static function requiresUnitCost(StockMovementType $type): bool

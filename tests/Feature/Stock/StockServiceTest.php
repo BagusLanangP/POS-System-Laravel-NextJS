@@ -198,3 +198,42 @@ it('lists products that already have movements', function () {
         ->and($repo->productIdsWithMovements(Outlet::factory()->create()->id, [$this->product->id]))
         ->toBe([]);
 });
+
+it('rejects a line whose qty goes the wrong direction before writing anything', function (StockMovementType $type, int $qtyChange) {
+    $unitCost = in_array($type, [StockMovementType::Initial, StockMovementType::Receive, StockMovementType::Void], true) ? 1000 : null;
+
+    expect(fn () => $this->service->apply($this->outlet->id, [
+        new StockLine($this->product->id, StockMovementType::Initial, 5, 1000),
+        new StockLine($this->product->id, $type, $qtyChange, $unitCost),
+    ], 'sale', 1, 'x'))->toThrow(InvalidArgumentException::class);
+
+    expect(StockMovement::query()->count())->toBe(0)
+        ->and(balanceOf($this->outlet, $this->product))->toBeNull();
+})->with([
+    'initial zero' => [StockMovementType::Initial, 0],
+    'initial negative' => [StockMovementType::Initial, -1],
+    'receive zero' => [StockMovementType::Receive, 0],
+    'receive negative' => [StockMovementType::Receive, -1],
+    'void zero' => [StockMovementType::Void, 0],
+    'void negative' => [StockMovementType::Void, -1],
+    'sale zero' => [StockMovementType::Sale, 0],
+    'sale positive' => [StockMovementType::Sale, 1],
+    'adjustment zero' => [StockMovementType::Adjustment, 0],
+]);
+
+it('recordSale rejects a non-positive qty before writing anything', function (int $qty) {
+    expect(fn () => $this->service->recordSale($this->outlet->id, 1, [$this->product->id => $qty]))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect(StockMovement::query()->count())->toBe(0)
+        ->and(balanceOf($this->outlet, $this->product))->toBeNull();
+})->with([0, -2]);
+
+it('recordVoid rejects a non-positive qty before writing anything', function (int $qty) {
+    expect(fn () => $this->service->recordVoid($this->outlet->id, 1, [
+        $this->product->id => ['qty' => $qty, 'unit_cost' => 1000],
+    ]))->toThrow(InvalidArgumentException::class);
+
+    expect(StockMovement::query()->count())->toBe(0)
+        ->and(balanceOf($this->outlet, $this->product))->toBeNull();
+})->with([0, -2]);

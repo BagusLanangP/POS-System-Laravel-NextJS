@@ -20,7 +20,7 @@ class StockOpnameController extends Controller
     {
         $paginator = $this->opnames->paginate($outlet, $request->perPage());
 
-        return ApiResponse::success(StockOpnameResource::collection($paginator->items()), paginator: $paginator);
+        return ApiResponse::success(StockOpnameResource::collection($paginator->items()), 'Daftar stock opname.', paginator: $paginator);
     }
 
     public function store(StoreStockOpnameRequest $request, Outlet $outlet): JsonResponse
@@ -34,6 +34,6 @@ class StockOpnameController extends Controller
     {
         abort_if($opname->outlet_id !== $outlet->id, 404);
 
-        return ApiResponse::success(new StockOpnameResource($this->opnames->loadDetail($opname)));
+        return ApiResponse::success(new StockOpnameResource($this->opnames->loadDetail($opname)), 'Detail stock opname.');
     }
 }
