@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\OutletPriceController;
 use App\Http\Controllers\Api\V1\ProductBarcodeController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductLookupController;
+use App\Http\Controllers\Api\V1\StockController;
 use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,5 +35,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/outlets/{outlet}/prices', [OutletPriceController::class, 'index']);
         Route::put('/outlets/{outlet}/prices', [OutletPriceController::class, 'upsert']);
         Route::delete('/outlets/{outlet}/prices/{product}', [OutletPriceController::class, 'destroy']);
+
+        // Stok
+        Route::post('/outlets/{outlet}/stock/initial', [StockController::class, 'initialize']);
     });
 });

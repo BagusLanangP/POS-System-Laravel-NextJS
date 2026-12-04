@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\StockBalance;
+use App\Policies\StockPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +27,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // StockBalance bukan nama yang cocok untuk auto-discovery StockPolicy.
+        Gate::policy(StockBalance::class, StockPolicy::class);
+
         // ID di URL harus angka. Tanpa ini, /products/abc dikirim ke PostgreSQL
         // sebagai bigint lalu gagal dengan error 500, bukan 404.
         Route::patterns(array_fill_keys(

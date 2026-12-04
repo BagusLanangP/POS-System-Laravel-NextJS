@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Models\StockBalance;
 use App\Models\StockMovement;
 use App\Repositories\Contracts\StockRepositoryInterface;
+use Illuminate\Database\Eloquent\Collection;
 
 class StockRepository implements StockRepositoryInterface
 {
@@ -57,5 +58,15 @@ class StockRepository implements StockRepositoryInterface
     public function saveBalance(StockBalance $balance): void
     {
         $balance->save();
+    }
+
+    public function balancesWithProduct(int $outletId, array $productIds): Collection
+    {
+        return StockBalance::query()
+            ->with('product')
+            ->where('outlet_id', $outletId)
+            ->whereIn('product_id', $productIds)
+            ->orderBy('product_id')
+            ->get();
     }
 }

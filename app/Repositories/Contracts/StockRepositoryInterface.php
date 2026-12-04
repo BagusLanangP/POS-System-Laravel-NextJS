@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\StockBalance;
+use Illuminate\Database\Eloquent\Collection;
 
 interface StockRepositoryInterface
 {
@@ -29,4 +30,12 @@ interface StockRepositoryInterface
     public function createMovement(array $attributes): void;
 
     public function saveBalance(StockBalance $balance): void;
+
+    /**
+     * Saldo beberapa produk beserta relasi `product`, urut product_id.
+     *
+     * @param  list<int>  $productIds
+     * @return Collection<int, StockBalance>
+     */
+    public function balancesWithProduct(int $outletId, array $productIds): Collection;
 }

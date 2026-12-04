@@ -4,7 +4,11 @@ namespace App\Services;
 
 use App\DTOs\StockLine;
 use App\Enums\StockMovementType;
+use App\Exceptions\StockAlreadyInitializedException;
+use App\Models\Outlet;
+use App\Models\StockBalance;
 use App\Repositories\Contracts\StockRepositoryInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use LogicException;
@@ -17,6 +21,7 @@ class StockService
 {
     public function __construct(
         private readonly StockRepositoryInterface $stock,
+        private readonly AuditService $audit,
     ) {}
 
     /**
@@ -95,6 +100,47 @@ class StockService
             }
 
             return $costs;
+        });
+    }
+
+    /**
+     * Isi stok awal gerai. Hanya untuk produk yang belum punya mutasi sama sekali;
+     * koreksi berikutnya lewat stock opname. Semua baris tersimpan, atau tidak sama sekali.
+     *
+     * @param  array<int, array{qty: int, unit_cost: ?int}>  $items  product_id => item
+     * @return Collection<int, StockBalance>
+     *
+     * @throws StockAlreadyInitializedException
+     */
+    public function initialize(Outlet $outlet, array $items): Collection
+    {
+        return DB::transaction(function () use ($outlet, $items): Collection {
+            $productIds = array_keys($items);
+
+            // Kunci dulu supaya dua permintaan stok awal yang bersamaan tidak lolos cek di bawah.
+            $this->stock->lockBalances($outlet->id, $productIds);
+
+            $initialized = $this->stock->productIdsWithMovements($outlet->id, $productIds);
+            if ($initialized !== []) {
+                throw new StockAlreadyInitializedException($initialized);
+            }
+
+            $lines = [];
+            $audit = [];
+            foreach ($items as $productId => $item) {
+                $unitCost = $item['unit_cost'] ?? 0;
+                $lines[] = new StockLine($productId, StockMovementType::Initial, $item['qty'], $unitCost);
+                $audit[] = ['product_id' => $productId, 'qty' => $item['qty'], 'unit_cost' => $unitCost];
+            }
+
+            $this->apply($outlet->id, $lines);
+
+            $this->audit->record('stock.initialized', $outlet, [
+                'outlet_id' => $outlet->id,
+                'items' => $audit,
+            ]);
+
+            return $this->stock->balancesWithProduct($outlet->id, $productIds);
         });
     }
 
