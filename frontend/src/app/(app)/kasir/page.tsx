@@ -25,6 +25,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ApiError, api } from "@/lib/api";
 import { formatNumber, formatRupiah } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
+import { PPN_RATE_PERCENT } from "@/lib/pricing";
 
 /** Pesan untuk kode error dari ProductLookupService (lihat spec Fase 2 bagian 4.5). */
 function lookupErrorMessage(error: unknown, code: string): string {
@@ -244,18 +245,28 @@ export default function KasirPage() {
             <Separator className="my-4" />
             <dl className="grid gap-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-muted-foreground">Jenis barang</dt>
-                <dd className="tabular-nums">{formatNumber(cart.items.length)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Jumlah barang</dt>
-                <dd className="tabular-nums">{formatNumber(cart.itemCount)}</dd>
+                <dt className="text-muted-foreground">Subtotal</dt>
+                <dd className="tabular-nums">{formatRupiah(cart.subtotal)}</dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Diskon promo</dt>
-                <dd className="text-muted-foreground">—</dd>
+                {cart.discount > 0 ? (
+                  <dd className="font-medium text-primary tabular-nums">−{formatRupiah(cart.discount)}</dd>
+                ) : (
+                  <dd className="text-muted-foreground">—</dd>
+                )}
               </div>
             </dl>
+            <Separator className="my-4" />
+            <div className="grid gap-1 text-xs text-muted-foreground">
+              <span>
+                {formatNumber(cart.items.length)} jenis · {formatNumber(cart.itemCount)} barang
+              </span>
+              <div className="flex justify-between">
+                <span>Termasuk PPN {PPN_RATE_PERCENT}%</span>
+                <span className="tabular-nums">{formatRupiah(cart.ppn)}</span>
+              </div>
+            </div>
           </div>
 
           <Button

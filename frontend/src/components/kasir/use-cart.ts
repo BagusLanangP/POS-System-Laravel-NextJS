@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useReducer } from "react";
 import type { LookupResult } from "@/lib/api";
+import { includedPpn } from "@/lib/pricing";
 
 export interface CartItem {
   productId: number;
@@ -122,13 +123,19 @@ export function useCart() {
   const removeSelected = useCallback(() => dispatch({ type: "removeSelected" }), []);
   const clear = useCallback(() => dispatch({ type: "clear" }), []);
 
-  const totals = useMemo(
-    () => ({
+  const totals = useMemo(() => {
+    const subtotal = state.items.reduce((sum, item) => sum + item.price * item.qty, 0);
+    // Diskon promo baru dihitung di Fase 4 (PricingService); sampai itu selalu 0.
+    const discount = 0;
+    const total = subtotal - discount;
+    return {
       itemCount: state.items.reduce((sum, item) => sum + item.qty, 0),
-      total: state.items.reduce((sum, item) => sum + item.price * item.qty, 0),
-    }),
-    [state.items],
-  );
+      subtotal,
+      discount,
+      total,
+      ppn: includedPpn(total),
+    };
+  }, [state.items]);
 
   const selectedItem = state.items.find((item) => item.productId === state.selectedId) ?? null;
 
