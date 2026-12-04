@@ -69,4 +69,14 @@ class Shift extends Model
     {
         return $this->status === ShiftStatus::Open;
     }
+
+    /**
+     * Shift terbuka yang dibuka di tanggal bisnis sebelum hari ini (zona waktu
+     * gerai). Kasir harus menutupnya dulu sebelum bisa jualan lagi.
+     */
+    public function isStale(): bool
+    {
+        return $this->isOpen()
+            && $this->outlet->businessDate($this->opened_at)->lt($this->outlet->businessDate());
+    }
 }
