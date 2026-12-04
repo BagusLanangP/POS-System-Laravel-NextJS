@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PlusIcon, SearchIcon } from "lucide-react";
+import { ProductSheet } from "@/components/produk/product-sheet";
 import { ProductTable } from "@/components/produk/product-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,6 +58,13 @@ function ProductScreen() {
   const [reloadToken, setReloadToken] = useState(0);
   const [categories, setCategories] = useState<Category[]>([]);
   const [list, setList] = useState<ListState>({ key: "", products: [], meta: null, error: null });
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [selected, setSelected] = useState<Product | null>(null);
+
+  function openSheet(product: Product | null) {
+    setSelected(product);
+    setSheetOpen(true);
+  }
 
   // Cari setelah berhenti mengetik 300 ms.
   useEffect(() => {
@@ -141,7 +149,7 @@ function ProductScreen() {
           <option value="0">Nonaktif</option>
           <option value="">Semua status</option>
         </NativeSelect>
-        <Button className="ml-auto">
+        <Button className="ml-auto" onClick={() => openSheet(null)}>
           <PlusIcon />
           Tambah produk
         </Button>
@@ -156,9 +164,18 @@ function ProductScreen() {
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
-          <ProductTable products={list.products} loading={loading} onSelect={() => {}} />
+          <ProductTable products={list.products} loading={loading} onSelect={openSheet} />
         </div>
       )}
+
+      <ProductSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        product={selected}
+        categories={categories}
+        outlet={outlet}
+        onSaved={() => setReloadToken((t) => t + 1)}
+      />
 
       {meta && meta.total > 0 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
