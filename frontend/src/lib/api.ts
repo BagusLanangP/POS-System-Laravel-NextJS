@@ -93,6 +93,21 @@ export interface Sale {
   paid_total: number;
   change_amount: number;
   payments?: SalePayment[];
+  /** Terisi hanya kalau status voided. */
+  void: SaleVoid | null;
+}
+
+export interface SaleVoid {
+  voided_at: string;
+  reason: string;
+  voided_by: { id: number; name: string };
+  approved_by: { id: number; name: string };
+}
+
+export interface VoidSaleBody {
+  reason: string;
+  supervisor_username: string;
+  supervisor_pin: string;
 }
 
 export interface CreateSaleBody {
@@ -205,6 +220,7 @@ export const api = {
   sales: (query: { shift_id?: number; page?: number; per_page?: number } = {}) =>
     request<Sale[]>("GET", "/sales", { query }),
   sale: (id: number) => request<Sale>("GET", `/sales/${id}`),
+  voidSale: (id: number, body: VoidSaleBody) => request<Sale>("POST", `/sales/${id}/void`, { body }),
   searchProducts: (search: string, outletId?: number) =>
     request<ProductListItem[]>("GET", "/products", {
       query: { search, is_active: 1, per_page: 20, outlet_id: outletId },
