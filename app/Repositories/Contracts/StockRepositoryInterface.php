@@ -8,6 +8,7 @@ use App\Models\StockBalance;
 use App\Models\StockMovement;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as BaseCollection;
 
 interface StockRepositoryInterface
 {
@@ -63,4 +64,13 @@ interface StockRepositoryInterface
      * @return LengthAwarePaginator<int, StockMovement>
      */
     public function paginateMovements(int $outletId, StockMovementFilters $filters): LengthAwarePaginator;
+
+    /**
+     * Pasangan gerai-produk yang saldonya (stock_balances.qty) tidak sama dengan
+     * Σ stock_movements.qty_change. Termasuk ledger tanpa baris saldo
+     * (balance_qty 0) dan saldo tanpa mutasi (ledger_qty 0). Urut gerai, produk.
+     *
+     * @return BaseCollection<int, object{outlet_id: int, product_id: int, outlet_code: string, sku: string, balance_qty: int, ledger_qty: int}>
+     */
+    public function ledgerMismatches(?int $outletId): BaseCollection;
 }

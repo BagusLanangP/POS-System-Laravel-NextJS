@@ -13,6 +13,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\DB;
 
 class StockRepository implements StockRepositoryInterface
@@ -130,5 +131,38 @@ class StockRepository implements StockRepositoryInterface
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($filters->perPage);
+    }
+
+    public function ledgerMismatches(?int $outletId): BaseCollection
+    {
+        $ledger = DB::table('stock_movements')
+            ->select('outlet_id', 'product_id')
+            ->selectRaw('SUM(qty_change) AS ledger_qty')
+            ->when($outletId !== null, fn ($query) => $query->where('outlet_id', $outletId))
+            ->groupBy('outlet_id', 'product_id');
+
+        // FULL JOIN: ledger tanpa saldo dan saldo tanpa ledger ikut terbaca.
+        return DB::table('stock_balances AS b')
+            ->joinSub($ledger, 'l', fn (JoinClause $join) => $join
+                ->on('l.outlet_id', '=', 'b.outlet_id')
+                ->on('l.product_id', '=', 'b.product_id'), type: 'full')
+            ->join('outlets AS o', 'o.id', '=', DB::raw('COALESCE(b.outlet_id, l.outlet_id)'))
+            ->join('products AS p', 'p.id', '=', DB::raw('COALESCE(b.product_id, l.product_id)'))
+            ->select('o.id AS outlet_id', 'p.id AS product_id', 'o.code AS outlet_code', 'p.sku')
+            ->selectRaw('COALESCE(b.qty, 0) AS balance_qty')
+            ->selectRaw('COALESCE(l.ledger_qty, 0) AS ledger_qty')
+            ->whereRaw('COALESCE(b.qty, 0) <> COALESCE(l.ledger_qty, 0)')
+            ->when($outletId !== null, fn ($query) => $query->where('o.id', $outletId))
+            ->orderBy('o.id')
+            ->orderBy('p.id')
+            ->get()
+            ->map(function (object $row): object {
+                $row->outlet_id = (int) $row->outlet_id;
+                $row->product_id = (int) $row->product_id;
+                $row->balance_qty = (int) $row->balance_qty;
+                $row->ledger_qty = (int) $row->ledger_qty;
+
+                return $row;
+            });
     }
 }
