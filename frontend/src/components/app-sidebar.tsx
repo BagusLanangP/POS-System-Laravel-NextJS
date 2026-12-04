@@ -39,8 +39,8 @@ import { roleLabel } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
 
 const navItems = [
-  { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true },
-  { title: "Produk", href: "/produk", icon: PackageIcon, ready: false },
+  { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true as const },
+  { title: "Produk", href: "/produk", icon: PackageIcon, ready: "admin" as const },
   { title: "Stok", href: "/stok", icon: BoxesIcon, ready: false },
   { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: false },
 ];
@@ -82,7 +82,7 @@ export function AppSidebar() {
           <SidebarMenu>
             {navItems.map((item) => (
               <SidebarMenuItem key={item.href}>
-                {item.ready ? (
+                {item.ready === true || (item.ready === "admin" && user?.role === "admin") ? (
                   <SidebarMenuButton
                     tooltip={item.title}
                     isActive={pathname.startsWith(item.href)}
