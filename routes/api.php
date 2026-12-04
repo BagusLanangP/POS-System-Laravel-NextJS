@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\OutletPriceController;
 use App\Http\Controllers\Api\V1\ProductBarcodeController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductLookupController;
+use App\Http\Controllers\Api\V1\ShiftController;
 use App\Http\Controllers\Api\V1\StockController;
 use App\Http\Controllers\Api\V1\StockOpnameController;
 use App\Http\Controllers\Api\V1\StockReceiptController;
@@ -39,6 +40,11 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/outlets/{outlet}/prices/{product}', [OutletPriceController::class, 'destroy']);
 
         // Stok
+        // Shift kasir
+        Route::get('/shifts/current', [ShiftController::class, 'current']);
+        Route::post('/shifts', [ShiftController::class, 'store']);
+        Route::post('/shifts/{shift}/close', [ShiftController::class, 'close']);
+
         Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);
         Route::get('/outlets/{outlet}/stock/movements', [StockController::class, 'movements']);
         Route::post('/outlets/{outlet}/stock/initial', [StockController::class, 'initialize']);
