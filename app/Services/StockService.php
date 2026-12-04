@@ -1,0 +1,136 @@
+<?php
+
+namespace App\Services;
+
+use App\DTOs\StockLine;
+use App\Enums\StockMovementType;
+use App\Repositories\Contracts\StockRepositoryInterface;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use LogicException;
+
+/**
+ * Satu-satunya pintu untuk mengubah stok: menulis stock_movements dan
+ * memperbarui stock_balances (qty dan modal rata-rata) di transaksi yang sama.
+ */
+class StockService
+{
+    public function __construct(
+        private readonly StockRepositoryInterface $stock,
+    ) {}
+
+    /**
+     * Modal rata-rata tertimbang setelah barang masuk, dibulatkan ke rupiah.
+     * Kalau stok saat ini nol atau minus, modal lama tidak bermakna: pakai modal masuk.
+     */
+    public static function averageCost(int $currentQty, int $currentAvg, int $inQty, int $inCost): int
+    {
+        if ($currentQty <= 0) {
+            return $inCost;
+        }
+
+        return (int) round(($currentQty * $currentAvg + $inQty * $inCost) / ($currentQty + $inQty));
+    }
+
+    /**
+     * Terapkan mutasi stok. Semua baris tersimpan, atau tidak sama sekali.
+     *
+     * @param  list<StockLine>  $lines
+     * @return array<int, int> product_id => unit_cost yang dipakai (baris terakhir per produk)
+     */
+    public function apply(
+        int $outletId,
+        array $lines,
+        ?string $referenceType = null,
+        ?int $referenceId = null,
+        ?string $note = null,
+    ): array {
+        foreach ($lines as $line) {
+            if (self::requiresUnitCost($line->type) && $line->unitCost === null) {
+                throw new InvalidArgumentException(
+                    "Mutasi {$line->type->value} untuk produk {$line->productId} wajib punya unit_cost."
+                );
+            }
+        }
+
+        $userId = auth()->id()
+            ?? throw new LogicException('Mutasi stok butuh user yang login (created_by). Login dulu sebelum memanggil StockService.');
+
+        // Urut product_id (stabil) supaya urutan penulisan sama dengan urutan kunci.
+        usort($lines, fn (StockLine $a, StockLine $b): int => $a->productId <=> $b->productId);
+
+        return DB::transaction(function () use ($outletId, $lines, $referenceType, $referenceId, $note, $userId): array {
+            $balances = $this->stock->lockBalances(
+                $outletId,
+                array_map(fn (StockLine $line): int => $line->productId, $lines),
+            );
+
+            $costs = [];
+
+            foreach ($lines as $line) {
+                $balance = $balances[$line->productId];
+                $unitCost = self::requiresUnitCost($line->type) ? $line->unitCost : $balance->avg_cost;
+
+                if ($line->type === StockMovementType::Initial || $line->type === StockMovementType::Receive) {
+                    $balance->avg_cost = self::averageCost($balance->qty, $balance->avg_cost, $line->qtyChange, $unitCost);
+                }
+
+                $this->stock->createMovement([
+                    'outlet_id' => $outletId,
+                    'product_id' => $line->productId,
+                    'type' => $line->type,
+                    'qty_change' => $line->qtyChange,
+                    'unit_cost' => $unitCost,
+                    'reference_type' => $referenceType,
+                    'reference_id' => $referenceId,
+                    'note' => $note,
+                    'created_by' => $userId,
+                ]);
+
+                $balance->qty += $line->qtyChange;
+                $balance->updated_at = now();
+                $this->stock->saveBalance($balance);
+
+                $costs[$line->productId] = $unitCost;
+            }
+
+            return $costs;
+        });
+    }
+
+    /**
+     * Catat penjualan: stok berkurang dengan modal rata-rata saat ini (boleh minus).
+     *
+     * @param  array<int, int>  $qtyByProduct  product_id => qty terjual (positif)
+     * @return array<int, int> product_id => unit_cost
+     */
+    public function recordSale(int $outletId, int $saleId, array $qtyByProduct): array
+    {
+        $lines = [];
+        foreach ($qtyByProduct as $productId => $qty) {
+            $lines[] = new StockLine($productId, StockMovementType::Sale, -$qty);
+        }
+
+        return $this->apply($outletId, $lines, 'sale', $saleId);
+    }
+
+    /**
+     * Batalkan penjualan: stok kembali dengan modal saat terjual.
+     *
+     * @param  array<int, array{qty: int, unit_cost: int}>  $items  product_id => item
+     */
+    public function recordVoid(int $outletId, int $saleId, array $items): void
+    {
+        $lines = [];
+        foreach ($items as $productId => $item) {
+            $lines[] = new StockLine($productId, StockMovementType::Void, $item['qty'], $item['unit_cost']);
+        }
+
+        $this->apply($outletId, $lines, 'sale', $saleId);
+    }
+
+    private static function requiresUnitCost(StockMovementType $type): bool
+    {
+        return in_array($type, [StockMovementType::Initial, StockMovementType::Receive, StockMovementType::Void], true);
+    }
+}
