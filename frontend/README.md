@@ -25,9 +25,20 @@ Data produk demo berasal dari `MasterDataSeeder`.
 | Route | Isi |
 |---|---|
 | `/login` | Login (token Bearer Sanctum, disimpan di `localStorage`) |
-| `/kasir` | Layar kasir: scan barcode, keranjang, cari manual, pembayaran tunai |
+| `/kasir` | Layar kasir: scan barcode, keranjang, cari manual, pembayaran |
+| `/produk` | Produk (khusus admin): daftar, tambah/ubah produk, barcode, harga di gerai aktif |
 
-Menu Produk, Stok, dan Laporan masih "segera".
+Menu Stok dan Laporan masih "segera".
+
+## Halaman produk
+
+- Hanya admin. Role lain melihat "Halaman ini untuk admin."
+- Kolom cari menerima nama, SKU, atau barcode persis (bisa langsung di-scan).
+- **Tambah produk:** scan barcode ke kolom Barcode (Enter menambah ke daftar, tidak menyimpan
+  form), lalu isi SKU, nama, kategori, satuan, dan harga jual. **Simpan & tambah lagi** untuk
+  input berturut-turut. Produk tanpa harga ditandai **Belum ada harga** dan belum bisa dijual.
+- **Ubah produk:** SKU tidak bisa diubah. Tambah, ★ utama, dan hapus barcode langsung tersimpan.
+  Mengosongkan harga tidak menghapus harga yang ada.
 
 ## Layar kasir
 
@@ -73,6 +84,7 @@ src/
 │       └── kasir/        layar kasir
 ├── components/
 │   ├── kasir/            keranjang, shift, dialog bayar, struk
+│   ├── produk/           tabel produk, panel tambah/ubah, editor barcode
 │   └── ui/               komponen shadcn/ui
 └── lib/
     ├── api.ts            klien API + tipe respons
