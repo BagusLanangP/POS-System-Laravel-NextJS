@@ -7,6 +7,11 @@ use App\Http\Controllers\Api\V1\OutletPriceController;
 use App\Http\Controllers\Api\V1\ProductBarcodeController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductLookupController;
+use App\Http\Controllers\Api\V1\SaleController;
+use App\Http\Controllers\Api\V1\ShiftController;
+use App\Http\Controllers\Api\V1\StockController;
+use App\Http\Controllers\Api\V1\StockOpnameController;
+use App\Http\Controllers\Api\V1\StockReceiptController;
 use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,5 +39,28 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/outlets/{outlet}/prices', [OutletPriceController::class, 'index']);
         Route::put('/outlets/{outlet}/prices', [OutletPriceController::class, 'upsert']);
         Route::delete('/outlets/{outlet}/prices/{product}', [OutletPriceController::class, 'destroy']);
+
+        // Stok
+        // Shift kasir
+        Route::get('/shifts', [ShiftController::class, 'index']);
+        Route::get('/shifts/current', [ShiftController::class, 'current']);
+        Route::get('/shifts/{shift}/summary', [ShiftController::class, 'summary']);
+        Route::post('/shifts', [ShiftController::class, 'store']);
+        Route::post('/shifts/{shift}/close', [ShiftController::class, 'close']);
+
+        // Penjualan
+        Route::get('/sales', [SaleController::class, 'index']);
+        Route::post('/sales', [SaleController::class, 'store']);
+        Route::get('/sales/{sale}', [SaleController::class, 'show']);
+
+        Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);
+        Route::get('/outlets/{outlet}/stock/movements', [StockController::class, 'movements']);
+        Route::post('/outlets/{outlet}/stock/initial', [StockController::class, 'initialize']);
+        Route::get('/outlets/{outlet}/stock/receipts', [StockReceiptController::class, 'index']);
+        Route::post('/outlets/{outlet}/stock/receipts', [StockReceiptController::class, 'store']);
+        Route::get('/outlets/{outlet}/stock/receipts/{receipt}', [StockReceiptController::class, 'show']);
+        Route::get('/outlets/{outlet}/stock/opnames', [StockOpnameController::class, 'index']);
+        Route::post('/outlets/{outlet}/stock/opnames', [StockOpnameController::class, 'store']);
+        Route::get('/outlets/{outlet}/stock/opnames/{opname}', [StockOpnameController::class, 'show']);
     });
 });

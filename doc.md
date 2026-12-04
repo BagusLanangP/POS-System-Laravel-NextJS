@@ -123,6 +123,10 @@ shifts             id, outlet_id, cashier_id, opened_at, closed_at,
 
 Partial unique index `UNIQUE(cashier_id) WHERE status='open'` membuat satu kasir hanya bisa punya satu shift terbuka.
 
+- Hanya role kasir yang membuka shift dan berjualan. Supervisor dan kepala toko boleh **menutup paksa** shift kasir di gerainya (catatan wajib, tercatat di audit `shift.closed` dengan `closed_by`).
+- **Hitung buta:** selama shift terbuka, kasir tidak melihat `expected_cash`/`difference`; angka itu baru tampil di respons tutup shift.
+- **Shift lewat hari:** shift yang dibuka sebelum tanggal bisnis hari ini (zona waktu gerai) ditandai `stale: true`, dan penjualan di shift itu ditolak `SHIFT_STALE` sampai shift ditutup.
+
 ### 4.5 Penjualan
 
 ```
@@ -132,21 +136,36 @@ sales              id, receipt_no (UNIQUE), client_uuid (UNIQUE, idempotency),
                    status (completed|voided),
                    voided_at, voided_by, void_approved_by, void_reason
 sale_items         id, sale_id, product_id, product_name, barcode,   ← snapshot
-                   qty, unit_price, discount_amount, promo_id, line_total
+                   qty, unit_price, discount_amount, promo_id, line_total,
+                   unit_cost                                   ← modal saat terjual (Fase 3)
 sale_payments      id, sale_id, method (cash|qris|edc), amount, reference_no
 receipt_sequences  outlet_id, business_date, last_number, PK(outlet_id, business_date)
 ```
+
+- `POST /sales` mengembalikan 201 untuk transaksi baru dan **200 dengan transaksi yang sama** kalau `client_uuid` sudah pernah dipakai kasir itu (kasir lain: `CLIENT_UUID_CONFLICT`). Frontend menyimpan checkout yang belum dikonfirmasi di `localStorage` dan mengirim ulang dengan UUID yang sama.
+- Respons sale berisi semua data struk (gerai, kasir, item, pembayaran, kembalian) tanpa `unit_cost`. Struk dicetak dari browser (`window.print`, kertas 58/80 mm), tanpa baris PPN.
 
 ### 4.6 Stok (Ledger)
 
 ```
 stock_movements    id, outlet_id, product_id, type (sale|void|adjustment|initial|receive),
-                   qty_change (+/-), reference_type, reference_id, note, created_by, created_at
-stock_balances     outlet_id, product_id, qty, PK(outlet_id, product_id)   ← proyeksi/cache
+                   qty_change (+/-), unit_cost, reference_type, reference_id, note,
+                   created_by, created_at
+stock_balances     outlet_id, product_id, qty, avg_cost,
+                   PK(outlet_id, product_id)                   ← proyeksi/cache
+stock_receipts     id, outlet_id, supplier_name, document_no, note, total_cost,
+                   created_by, created_at                      ← kepala penerimaan barang
+stock_opnames      id, outlet_id, reason, created_by, created_at   ← kepala stock opname
+stock_opname_items id, opname_id, product_id, system_qty, counted_qty, difference,
+                   UNIQUE(opname_id, product_id)
 ```
 
 - `stock_movements` adalah sumber kebenaran dan bersifat append-only (tidak pernah di-update atau dihapus).
-- `stock_balances` adalah cache yang diperbarui di transaksi DB yang sama, supaya cek stok tetap cepat. Isinya selalu bisa direkonsiliasi ulang dari ledger.
+- `stock_balances` adalah cache yang diperbarui di transaksi DB yang sama, supaya cek stok tetap cepat. Isinya selalu bisa direkonsiliasi ulang dari ledger (`php artisan stock:reconcile {--outlet=} {--fix}`).
+- Modal (Fase 3) memakai rata-rata tertimbang: `stock_balances.avg_cost` berubah hanya saat barang masuk (`initial`, `receive`); kalau stok lama ≤ 0 atau modal lama 0 (belum diketahui), modal langsung memakai harga masuk. Setiap mutasi menyimpan `unit_cost`; `initial`/`receive` wajib mengisinya (CHECK), mutasi lain mengambil `avg_cost` saat itu (`void` memakai modal saat terjual). `sale_items.unit_cost` menyimpan modal saat terjual untuk laporan laba.
+- Mutasi menunjuk dokumennya lewat `reference_type`/`reference_id`: `('stock_receipt', id)`, `('stock_opname', id)`, atau `('sale', id)`. Stok awal tanpa dokumen.
+- `stock_receipts`, `stock_opnames`, dan `stock_opname_items` append-only seperti ledger (trigger menolak UPDATE/DELETE). Salah input diperbaiki dengan opname baru.
+- Stock opname: Selisih dihitung dari saldo saat disimpan, jadi simpan opname per rak segera setelah rak itu dihitung.
 
 ### 4.7 Audit
 
@@ -240,9 +259,10 @@ PUT    /outlets/{id}/prices                     (bulk upsert)
 CRUD   /promos
 
 # Shift
+GET    /shifts                   (supervisor/kepala toko/admin; ?status=open|closed)
 GET    /shifts/current
-POST   /shifts/open
-POST   /shifts/{id}/close
+POST   /shifts                   (body: opening_cash)
+POST   /shifts/{id}/close        (body: counted_cash, closing_note)
 GET    /shifts/{id}/summary
 
 # Penjualan
@@ -251,10 +271,24 @@ GET    /sales
 GET    /sales/{id}
 POST   /sales/{id}/void          (body: reason, supervisor_username, supervisor_pin)
 
-# Stok
-GET    /stock?outlet_id=…
-GET    /stock/movements?product_id=…
-POST   /stock/adjustments
+# Stok (semua di bawah /outlets/{outlet}, isolasi gerai dijaga EnsureOutletAccess)
+GET    /outlets/{outlet}/stock                      ?search=&category_id=&negative=1&include_inactive=1&per_page=
+GET    /outlets/{outlet}/stock/movements            ?product_id=&type=&date_from=&date_to=&per_page=
+POST   /outlets/{outlet}/stock/initial              stok awal (sekali per produk, STOCK_ALREADY_INITIALIZED)
+POST   /outlets/{outlet}/stock/receipts             penerimaan barang (qty + unit_cost wajib)
+GET    /outlets/{outlet}/stock/receipts
+GET    /outlets/{outlet}/stock/receipts/{receipt}
+POST   /outlets/{outlet}/stock/opnames              stock opname dari hitungan fisik (counted_qty)
+GET    /outlets/{outlet}/stock/opnames
+GET    /outlets/{outlet}/stock/opnames/{opname}
+```
+
+Catatan stok:
+- Modal (`avg_cost`, `unit_cost`, `stock_value`, `total_cost`, `value_difference`) hanya ada di respons untuk admin dan kepala toko; supervisor dan kasir hanya melihat qty.
+- `meta.total_stock_value` di daftar stok dihitung untuk seluruh produk aktif gerai dan tidak mengikuti filter (`search`, `category_id`, `negative`).
+- `GET /products/lookup` mengembalikan `stock` (qty sistem di gerai itu, 0 kalau belum ada saldo). Hanya informasi, stok 0 atau minus tidak menolak penjualan.
+
+```
 
 # Laporan
 GET    /reports/daily-outlet?outlet_id=…&date=…
@@ -296,7 +330,7 @@ Semua response memakai format yang konsisten, `{ data, meta, message }`. Error m
 | # | Pertanyaan | Rekomendasi |
 |---|---|---|
 | 1 | **Stok minus:** apakah transaksi boleh tetap jalan jika stok di sistem 0? | Boleh, tapi diberi flag/peringatan, karena di minimarket stok fisik sering lebih dulu ada daripada input penerimaan barang |
-| 2 | **Pajak (PPN):** apakah harga sudah termasuk pajak, atau pajak tidak perlu dimodelkan di MVP? | Harga sudah termasuk PPN, tanpa kolom pajak |
+| 2 | **Pajak (PPN):** apakah harga sudah termasuk pajak, atau pajak tidak perlu dimodelkan di MVP? | **Diputuskan 2026-12-04:** harga sudah termasuk PPN, tanpa kolom pajak. Toko belum PKP, jadi struk dan layar kasir **tidak menampilkan PPN** |
 | 3 | **Qty desimal:** apakah ada barang timbangan (kg)? | Kalau ada, `qty` bertipe `numeric(12,3)`; kalau tidak, integer |
 | 4 | **Mesin kasir/terminal:** apakah perlu entitas `registers`? | Shift per kasir dulu untuk MVP |
 | 5 | **Batas void:** cukup di shift yang masih terbuka, atau perlu juga void hari sebelumnya? | Hanya di shift yang masih terbuka |

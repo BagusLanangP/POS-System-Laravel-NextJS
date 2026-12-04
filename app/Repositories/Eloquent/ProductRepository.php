@@ -6,6 +6,7 @@ use App\DTOs\ProductFilters;
 use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Repositories\Contracts\ProductRepositoryInterface;
+use App\Support\ProductSearch;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -27,30 +28,12 @@ class ProductRepository extends BaseRepository implements ProductRepositoryInter
                     ->on('outlet_prices.product_id', '=', 'products.id')
                     ->where('outlet_prices.outlet_id', $filters->priceOutletId))
                 ->addSelect('outlet_prices.price as price'))
-            ->when($filters->search !== null, fn (Builder $query) => $this->applySearch($query, $filters->search))
+            ->when($filters->search !== null, fn (Builder $query) => ProductSearch::apply($query, $filters->search))
             ->when($filters->categoryId !== null, fn (Builder $query) => $query->where('products.category_id', $filters->categoryId))
             ->when($filters->isActive !== null, fn (Builder $query) => $query->where('products.is_active', $filters->isActive))
             ->orderBy('products.name')
             ->orderBy('products.id')
             ->paginate($filters->perPage);
-    }
-
-    /**
-     * Nama mengandung teks (tidak peka huruf besar/kecil), SKU diawali teks,
-     * atau barcode sama persis.
-     */
-    private function applySearch(Builder $query, string $search): void
-    {
-        $like = addcslashes($search, '%_\\');
-
-        $query->where(fn (Builder $q) => $q
-            ->where('products.name', 'ILIKE', "%{$like}%")
-            ->orWhere('products.sku', 'ILIKE', "{$like}%")
-            ->orWhereExists(fn ($sub) => $sub
-                ->selectRaw('1')
-                ->from('product_barcodes')
-                ->whereColumn('product_barcodes.product_id', 'products.id')
-                ->where('product_barcodes.barcode', $search)));
     }
 
     public function findWithPriceByBarcode(string $barcode, int $outletId): ?Product
@@ -73,9 +56,13 @@ class ProductRepository extends BaseRepository implements ProductRepositoryInter
     {
         return Product::query()
             ->select('products.*', 'outlet_prices.price as price')
+            ->selectRaw('COALESCE(stock_balances.qty, 0) as stock')
             ->leftJoin('outlet_prices', fn ($join) => $join
                 ->on('outlet_prices.product_id', '=', 'products.id')
-                ->where('outlet_prices.outlet_id', $outletId));
+                ->where('outlet_prices.outlet_id', $outletId))
+            ->leftJoin('stock_balances', fn ($join) => $join
+                ->on('stock_balances.product_id', '=', 'products.id')
+                ->where('stock_balances.outlet_id', $outletId));
     }
 
     public function skuExists(string $sku): bool

@@ -2,22 +2,33 @@
 
 namespace Database\Seeders;
 
+use App\DTOs\StockLine;
+use App\Enums\Role;
+use App\Enums\StockMovementType;
 use App\Enums\Unit;
 use App\Models\Category;
 use App\Models\Outlet;
 use App\Models\OutletPrice;
 use App\Models\Product;
 use App\Models\ProductBarcode;
+use App\Models\User;
+use App\Services\StockReceiptService;
+use App\Services\StockService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Kategori, produk, barcode, dan harga demo untuk gerai DPS01.
  * "Gula Pasir 1kg" sengaja tidak diberi harga, untuk mencoba
  * PRICE_NOT_SET dan GET /outlets/{id}/prices?missing=1.
+ *
+ * Stok demo DPS01: stok awal dengan modal, satu penerimaan Teh Botol dengan
+ * modal lebih tinggi (modal rata-rata jadi 3.600, bukan 3.500 atau 3.800),
+ * dan Gula Pasir sengaja minus untuk mencoba filter ?negative=1.
  */
 class MasterDataSeeder extends Seeder
 {
-    public function run(): void
+    public function run(StockService $stock, StockReceiptService $receipts): void
     {
         $outlet = Outlet::query()->where('code', 'DPS01')->firstOrFail();
 
@@ -43,6 +54,8 @@ class MasterDataSeeder extends Seeder
             ['SBK-0002', 'Gula Pasir 1kg', 'staple', Unit::Kg, '8992222000017', null],
         ];
 
+        $ids = [];
+
         foreach ($products as [$sku, $name, $category, $unit, $barcode, $price]) {
             $product = Product::query()->create([
                 'sku' => $sku,
@@ -64,6 +77,55 @@ class MasterDataSeeder extends Seeder
                     'price' => $price,
                 ]);
             }
+
+            $ids[$sku] = $product->id;
+        }
+
+        $this->seedStock($outlet, $ids, $stock, $receipts);
+    }
+
+    /**
+     * @param  array<string, int>  $ids  sku => product_id
+     */
+    private function seedStock(Outlet $outlet, array $ids, StockService $stock, StockReceiptService $receipts): void
+    {
+        // Mutasi stok butuh created_by: jalankan sebagai admin, lalu logout.
+        Auth::login(User::query()->where('role', Role::Admin)->firstOrFail());
+
+        try {
+            // [sku => [qty, modal per unit]] — modal di bawah harga jual.
+            $initial = [
+                'MNM-0001' => [48, 3500],
+                'MNM-0002' => [24, 6200],
+                'MNM-0003' => [60, 2500],
+                'MNM-0004' => [36, 4800],
+                'SNK-0001' => [20, 8600],
+                'SNK-0002' => [15, 11000],
+                'SBK-0001' => [10, 68000],
+                'SBK-0002' => [5, 14500],
+            ];
+
+            $items = [];
+            foreach ($initial as $sku => [$qty, $unitCost]) {
+                $items[$ids[$sku]] = ['qty' => $qty, 'unit_cost' => $unitCost];
+            }
+            $stock->initialize($outlet, $items);
+
+            // 48 x 3.500 + 24 x 3.800 = 259.200 / 72 = modal rata-rata 3.600.
+            $receipts->create($outlet, [
+                'supplier_name' => 'CV Sumber Minuman',
+                'document_no' => 'SJ-DEMO-0001',
+                'note' => 'Data demo',
+            ], [
+                ['product_id' => $ids['MNM-0001'], 'qty' => 24, 'unit_cost' => 3800],
+            ]);
+
+            // Gula Pasir: 5 - 8 = -3. Penjualan demo tidak punya sale sungguhan, jadi pakai adjustment.
+            $stock->apply($outlet->id, [
+                new StockLine($ids['SBK-0002'], StockMovementType::Adjustment, -8),
+            ], note: 'Data demo: terjual sebelum stok dicatat');
+        } finally {
+            Auth::logout();
         }
     }
 }

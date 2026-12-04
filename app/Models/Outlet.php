@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\OutletFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -54,5 +56,16 @@ class Outlet extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /**
+     * Tanggal bisnis (00:00) di zona waktu gerai untuk waktu $at (default sekarang).
+     * Dipakai untuk nomor struk, laporan harian, dan penanda shift lewat hari.
+     */
+    public function businessDate(?CarbonInterface $at = null): CarbonImmutable
+    {
+        return CarbonImmutable::instance($at ?? now())
+            ->setTimezone($this->timezone)
+            ->startOfDay();
     }
 }
