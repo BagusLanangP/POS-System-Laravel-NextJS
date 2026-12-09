@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ReceiptTab } from "@/components/stok/receipt-tab";
 import { StockTab } from "@/components/stok/stock-tab";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -68,8 +69,10 @@ function StockScreen() {
       <div role="tabpanel" className="min-h-0 flex-1 text-muted-foreground">
         {active === "stock" ? (
           <StockTab outletId={outlet.id} canManage={canManage} />
+        ) : active === "receipt" ? (
+          <ReceiptTab outletId={outlet.id} canManage={canManage} />
         ) : (
-          /* Placeholder: diganti ReceiptTab / OpnameTab (Task 3-4). */
+          /* Placeholder: diganti OpnameTab (Task 4). */
           tabs.find((t) => t.key === active)?.label
         )}
       </div>
