@@ -6,8 +6,10 @@ import {
   BarChart3Icon,
   ChevronDownIcon,
   ChevronsUpDownIcon,
+  HistoryIcon,
   LogOutIcon,
   PackageIcon,
+  SettingsIcon,
   ShoppingCartIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -44,9 +46,22 @@ import { roleLabel } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
 import { canManageStock } from "@/lib/permissions";
 
-const navItems = [
-  { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true as const },
+interface NavEntry {
+  title: string;
+  href: string;
+  icon: React.ComponentType;
+  /** false = belum dibuat: tampil nonaktif dengan tanda "Segera". */
+  ready: boolean;
+  /** Hanya tampil untuk peran ini; kosong = semua peran. */
+  roles?: Role[];
+}
+
+const navItems: NavEntry[] = [
+  { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true },
   { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: false },
+  // Khusus admin (BP-12: audit log hanya dibaca admin). Halamannya menyusul.
+  { title: "Log aktivitas", href: "/log-aktivitas", icon: HistoryIcon, ready: false, roles: ["admin"] },
+  { title: "Pengaturan", href: "/pengaturan", icon: SettingsIcon, ready: false, roles: ["admin"] },
 ];
 
 interface ProdukChild {
@@ -71,7 +86,7 @@ function initials(name: string): string {
     .join("");
 }
 
-function NavItem({ item, pathname }: { item: (typeof navItems)[number]; pathname: string }) {
+function NavItem({ item, pathname }: { item: NavEntry; pathname: string }) {
   return (
     <SidebarMenuItem>
       {item.ready ? (
@@ -162,7 +177,10 @@ export function AppSidebar() {
               </SidebarMenuItem>
             )}
 
-            {navItems.slice(1).map((item) => (
+            {navItems
+              .slice(1)
+              .filter((item) => !item.roles || (user && item.roles.includes(user.role)))
+              .map((item) => (
               <NavItem key={item.href} item={item} pathname={pathname} />
             ))}
           </SidebarMenu>
