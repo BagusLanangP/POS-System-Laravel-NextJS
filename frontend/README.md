@@ -27,8 +27,9 @@ Data produk demo berasal dari `MasterDataSeeder`.
 | `/login` | Login (token Bearer Sanctum, disimpan di `localStorage`) |
 | `/kasir` | Layar kasir: scan barcode, keranjang, cari manual, pembayaran |
 | `/produk` | Produk (khusus admin): daftar, tambah/ubah produk, barcode, harga di gerai aktif |
+| `/stok` | Stok gerai aktif: daftar qty, barang masuk, stok opname, isi stok awal |
 
-Menu Stok dan Laporan masih "segera".
+Menu Laporan masih "segera".
 
 ## Halaman produk
 
@@ -39,6 +40,19 @@ Menu Stok dan Laporan masih "segera".
   input berturut-turut. Produk tanpa harga ditandai **Belum ada harga** dan belum bisa dijual.
 - **Ubah produk:** SKU tidak bisa diubah. Tambah, ★ utama, dan hapus barcode langsung tersimpan.
   Mengosongkan harga tidak menghapus harga yang ada.
+
+## Halaman stok
+
+- Semua role yang masuk bisa membuka `/stok`. Admin dan kepala toko melihat tiga tab: **Stok**,
+  **Barang masuk**, dan **Stok opname**. Supervisor dan kasir hanya melihat tab Stok (qty saja).
+- **Stok:** cari nama/SKU/barcode, filter **Stok minus**. Admin dan kepala toko juga melihat modal
+  rata-rata, nilai stok, total nilai stok, dan tombol **Isi stok awal** untuk produk yang belum punya stok.
+- **Barang masuk:** scan atau cari produk, isi qty dan harga beli per satuan, lalu simpan
+  penerimaan (supplier, nomor faktur, catatan opsional). Riwayat penerimaan ada di bawahnya.
+- **Stok opname:** scan atau cari produk, isi hasil hitung, beri alasan, lalu simpan. Selisih di
+  layar hanya perkiraan; angka final dihitung server.
+- Stok tidak pernah menghalangi penjualan: produk bersetok 0 atau minus tetap bisa dijual di kasir.
+- Modal dan nilai stok hanya tampil untuk admin dan kepala toko.
 
 ## Layar kasir
 
