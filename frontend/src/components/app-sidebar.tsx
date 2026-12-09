@@ -41,7 +41,7 @@ import { useOutlet } from "@/lib/outlet";
 const navItems = [
   { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true as const },
   { title: "Produk", href: "/produk", icon: PackageIcon, ready: "admin" as const },
-  { title: "Stok", href: "/stok", icon: BoxesIcon, ready: false },
+  { title: "Stok", href: "/stok", icon: BoxesIcon, ready: true as const },
   { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: false },
 ];
 

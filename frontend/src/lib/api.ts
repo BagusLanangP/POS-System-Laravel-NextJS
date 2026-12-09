@@ -155,6 +155,66 @@ export interface PageMeta {
   last_page: number;
 }
 
+export type StockMovementType = "sale" | "void" | "adjustment" | "initial" | "receive";
+
+export interface StockBalance {
+  product_id: number;
+  sku: string;
+  name: string;
+  unit: Unit;
+  qty: number;
+  is_negative: boolean;
+  avg_cost?: number;
+  stock_value?: number;
+}
+
+export interface StockMovement {
+  id: number;
+  product: { id: number; sku: string; name: string };
+  type: StockMovementType;
+  qty_change: number;
+  unit_cost?: number | null;
+  reference_type: string | null;
+  reference_id: number | null;
+  note: string | null;
+  created_by: { id: number; name: string };
+  created_at: string;
+}
+
+export interface StockReceipt {
+  id: number;
+  supplier_name: string | null;
+  document_no: string | null;
+  note: string | null;
+  item_count: number;
+  total_cost?: number;
+  created_by: { id: number; name: string };
+  created_at: string;
+  items?: { product_id: number; sku: string; name: string; qty: number; unit_cost?: number; line_cost?: number }[];
+}
+
+export interface StockOpname {
+  id: number;
+  reason: string;
+  item_count: number;
+  total_value_difference?: number;
+  created_by: { id: number; name: string };
+  created_at: string;
+  items?: {
+    product_id: number;
+    sku: string;
+    name: string;
+    system_qty: number;
+    counted_qty: number;
+    difference: number;
+    status: "match" | "over" | "short";
+    unit_cost?: number;
+    value_difference?: number;
+  }[];
+}
+
+export type StockListMeta = PageMeta & { total_stock_value?: number };
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -267,4 +327,30 @@ export const api = {
   deleteBarcode: (id: number) => request<null>("DELETE", `/barcodes/${id}`),
   setPrice: (outletId: number, productId: number, price: number) =>
     request<unknown>("PUT", `/outlets/${outletId}/prices`, { body: { prices: [{ product_id: productId, price }] } }),
+  stock: (outletId: number, q: { search?: string; negative?: boolean; page?: number; per_page?: number }) =>
+    request<StockBalance[]>("GET", `/outlets/${outletId}/stock`, {
+      query: { ...q, negative: q.negative ? 1 : undefined },
+    }) as Promise<{ data: StockBalance[]; meta: StockListMeta | null; message: string }>,
+  stockMovements: (outletId: number, q: { product_id?: number; page?: number; per_page?: number }) =>
+    request<StockMovement[]>("GET", `/outlets/${outletId}/stock/movements`, { query: { ...q } }),
+  initializeStock: (outletId: number, items: { product_id: number; qty: number; unit_cost?: number }[]) =>
+    request<unknown>("POST", `/outlets/${outletId}/stock/initial`, { body: { items } }),
+  stockReceipts: (outletId: number, q: { page?: number; per_page?: number }) =>
+    request<StockReceipt[]>("GET", `/outlets/${outletId}/stock/receipts`, { query: { ...q } }),
+  stockReceipt: (outletId: number, id: number) =>
+    request<StockReceipt>("GET", `/outlets/${outletId}/stock/receipts/${id}`),
+  createStockReceipt: (
+    outletId: number,
+    body: {
+      supplier_name?: string;
+      document_no?: string;
+      note?: string;
+      items: { product_id: number; qty: number; unit_cost: number }[];
+    },
+  ) => request<StockReceipt>("POST", `/outlets/${outletId}/stock/receipts`, { body }),
+  stockOpnames: (outletId: number, q: { page?: number; per_page?: number }) =>
+    request<StockOpname[]>("GET", `/outlets/${outletId}/stock/opnames`, { query: { ...q } }),
+  stockOpname: (outletId: number, id: number) => request<StockOpname>("GET", `/outlets/${outletId}/stock/opnames/${id}`),
+  createStockOpname: (outletId: number, body: { reason: string; items: { product_id: number; counted_qty: number }[] }) =>
+    request<StockOpname>("POST", `/outlets/${outletId}/stock/opnames`, { body }),
 };
