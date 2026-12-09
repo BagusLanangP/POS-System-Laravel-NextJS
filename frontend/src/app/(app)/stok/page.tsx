@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { StockTab } from "@/components/stok/stock-tab";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/lib/auth";
@@ -65,8 +66,12 @@ function StockScreen() {
         ))}
       </div>
       <div role="tabpanel" className="min-h-0 flex-1 text-muted-foreground">
-        {/* Placeholder: diganti StockTab / ReceiptTab / OpnameTab (Task 2-4). */}
-        {tabs.find((t) => t.key === active)?.label}
+        {active === "stock" ? (
+          <StockTab outletId={outlet.id} canManage={canManage} />
+        ) : (
+          /* Placeholder: diganti ReceiptTab / OpnameTab (Task 3-4). */
+          tabs.find((t) => t.key === active)?.label
+        )}
       </div>
     </div>
   );
