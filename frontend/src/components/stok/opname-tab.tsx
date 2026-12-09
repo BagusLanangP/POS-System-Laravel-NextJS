@@ -97,7 +97,6 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
       { product_id: product.id, sku: product.sku, name: product.name, system: null, systemError: null, counted: "" },
     ]);
     loadSystemQty(product.id, product.sku);
-    focusCounted(product.id);
   }
 
   const countedNum = (r: Row) => (r.counted === "" ? null : Number.parseInt(r.counted, 10));
