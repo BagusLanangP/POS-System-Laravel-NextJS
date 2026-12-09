@@ -32,9 +32,11 @@ export function ProductPicker({ onPick, autoFocus, disabled }: ProductPickerProp
     onPickRef.current = onPick;
   });
 
-  // Fokus kembali setelah picker diaktifkan lagi (mis. selesai menyimpan).
+  // Fokus kembali setelah picker diaktifkan lagi (mis. selesai menyimpan), bukan saat mount.
+  const wasDisabled = useRef(disabled);
   useEffect(() => {
-    if (!disabled) inputRef.current?.focus();
+    if (wasDisabled.current && !disabled) inputRef.current?.focus();
+    wasDisabled.current = disabled;
   }, [disabled]);
 
   // Cari setelah berhenti mengetik 250 ms.
@@ -131,7 +133,11 @@ export function ProductPicker({ onPick, autoFocus, disabled }: ProductPickerProp
                   <button
                     type="button"
                     className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                    onClick={() => pick(p)}
+                    onClick={() => {
+                      setInput("");
+                      setQuery("");
+                      pick(p);
+                    }}
                   >
                     <span className="font-medium">{p.name}</span>
                     <span className="font-mono text-xs text-muted-foreground">{p.sku}</span>
