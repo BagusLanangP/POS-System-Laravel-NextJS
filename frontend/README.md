@@ -26,8 +26,13 @@ Data produk demo berasal dari `MasterDataSeeder`.
 |---|---|
 | `/login` | Login (token Bearer Sanctum, disimpan di `localStorage`) |
 | `/kasir` | Layar kasir: scan barcode, keranjang, cari manual, pembayaran |
-| `/produk` | Produk (khusus admin): daftar, tambah/ubah produk, barcode, harga di gerai aktif |
-| `/stok` | Stok gerai aktif: daftar qty, barang masuk, stok opname, isi stok awal |
+| `/produk` | Daftar produk (khusus admin): tambah/ubah produk, barcode, harga di gerai aktif |
+| `/produk/stok` | Stok gerai aktif: daftar qty, isi stok awal, riwayat mutasi |
+| `/produk/barang-masuk` | Catat barang masuk beserta harga beli (admin dan kepala toko) |
+| `/produk/opname` | Stok opname: hasil hitung fisik dan selisihnya (admin dan kepala toko) |
+
+Menu **Produk** di sidebar punya sub-menu: Daftar produk, Stok, Barang masuk, dan Stok opname. Tiap
+item hanya tampil untuk peran yang boleh membukanya. Alamat lama `/stok` otomatis pindah ke `/produk/stok`.
 
 Menu Laporan masih "segera".
 
@@ -43,8 +48,11 @@ Menu Laporan masih "segera".
 
 ## Halaman stok
 
-- Semua role yang masuk bisa membuka `/stok`. Admin dan kepala toko melihat tiga tab: **Stok**,
-  **Barang masuk**, dan **Stok opname**. Supervisor dan kasir hanya melihat tab Stok (qty saja).
+- Semua role yang masuk bisa membuka **Stok** (`/produk/stok`). Admin dan kepala toko juga punya
+  **Barang masuk** dan **Stok opname**. Supervisor dan kasir hanya melihat Stok (qty saja); membuka
+  alamat yang lain menampilkan "Halaman ini untuk admin dan kepala toko."
+- Isian form Barang masuk dan Stok opname tidak hilang saat pindah menu (ketiga halaman stok tetap
+  terpasang setelah dibuka); isian hilang kalau halaman di-refresh atau ditutup.
 - **Stok:** cari nama/SKU/barcode, filter **Stok minus**. Admin dan kepala toko juga melihat modal
   rata-rata, nilai stok, total nilai stok, dan tombol **Isi stok awal** untuk produk yang belum punya stok.
 - **Barang masuk:** scan atau cari produk, isi qty dan harga beli per satuan, lalu simpan

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3Icon,
-  BoxesIcon,
+  ChevronDownIcon,
   ChevronsUpDownIcon,
   LogOutIcon,
   PackageIcon,
   ShoppingCartIcon,
 } from "lucide-react";
+import { useState } from "react";
 import { Logo } from "@/components/logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -32,17 +33,34 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import type { Role } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { roleLabel } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
+import { canManageStock } from "@/lib/permissions";
 
 const navItems = [
   { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true as const },
-  { title: "Produk", href: "/produk", icon: PackageIcon, ready: "admin" as const },
-  { title: "Stok", href: "/stok", icon: BoxesIcon, ready: true as const },
   { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: false },
+];
+
+interface ProdukChild {
+  title: string;
+  href: string;
+  visible: (role: Role | undefined) => boolean;
+}
+
+/** Isi sub-menu Produk; setiap item hanya tampil untuk peran yang boleh membukanya. */
+const produkChildren: ProdukChild[] = [
+  { title: "Daftar produk", href: "/produk", visible: (role) => role === "admin" },
+  { title: "Stok", href: "/produk/stok", visible: () => true },
+  { title: "Barang masuk", href: "/produk/barang-masuk", visible: canManageStock },
+  { title: "Stok opname", href: "/produk/opname", visible: canManageStock },
 ];
 
 function initials(name: string): string {
@@ -53,10 +71,40 @@ function initials(name: string): string {
     .join("");
 }
 
+function NavItem({ item, pathname }: { item: (typeof navItems)[number]; pathname: string }) {
+  return (
+    <SidebarMenuItem>
+      {item.ready ? (
+        <SidebarMenuButton tooltip={item.title} isActive={pathname.startsWith(item.href)} render={<Link href={item.href} />}>
+          <item.icon />
+          <span>{item.title}</span>
+        </SidebarMenuButton>
+      ) : (
+        <>
+          <SidebarMenuButton tooltip={`${item.title} (segera)`} disabled>
+            <item.icon />
+            <span>{item.title}</span>
+          </SidebarMenuButton>
+          <SidebarMenuBadge>Segera</SidebarMenuBadge>
+        </>
+      )}
+    </SidebarMenuItem>
+  );
+}
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const { outlet } = useOutlet();
+  const inProduk = pathname === "/produk" || pathname.startsWith("/produk/");
+  const visibleProdukChildren = produkChildren.filter((child) => child.visible(user?.role));
+  // Sub-menu Produk terbuka otomatis saat pengguna berada di salah satu halamannya; bisa dibuka/ditutup manual.
+  const [produkOpen, setProdukOpen] = useState(inProduk);
+  const [wasInProduk, setWasInProduk] = useState(inProduk);
+  if (inProduk !== wasInProduk) {
+    setWasInProduk(inProduk);
+    if (inProduk) setProdukOpen(true);
+  }
 
   return (
     <Sidebar collapsible="icon">
@@ -80,27 +128,42 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>Menu</SidebarGroupLabel>
           <SidebarMenu>
-            {navItems.map((item) => (
-              <SidebarMenuItem key={item.href}>
-                {item.ready === true || (item.ready === "admin" && user?.role === "admin") ? (
-                  <SidebarMenuButton
-                    tooltip={item.title}
-                    isActive={pathname.startsWith(item.href)}
-                    render={<Link href={item.href} />}
-                  >
-                    <item.icon />
-                    <span>{item.title}</span>
-                  </SidebarMenuButton>
-                ) : (
-                  <>
-                    <SidebarMenuButton tooltip={`${item.title} (segera)`} disabled>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                    <SidebarMenuBadge>Segera</SidebarMenuBadge>
-                  </>
+            {navItems.slice(0, 1).map((item) => (
+              <NavItem key={item.href} item={item} pathname={pathname} />
+            ))}
+
+            {visibleProdukChildren.length > 0 && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Produk"
+                  isActive={inProduk}
+                  aria-expanded={produkOpen}
+                  aria-controls="submenu-produk"
+                  onClick={() => setProdukOpen((open) => !open)}
+                >
+                  <PackageIcon />
+                  <span>Produk</span>
+                  <ChevronDownIcon
+                    className={`ml-auto transition-transform ${produkOpen ? "rotate-180" : ""}`}
+                    aria-hidden
+                  />
+                </SidebarMenuButton>
+                {produkOpen && (
+                  <SidebarMenuSub id="submenu-produk">
+                    {visibleProdukChildren.map((child) => (
+                      <SidebarMenuSubItem key={child.href}>
+                        <SidebarMenuSubButton isActive={pathname === child.href} render={<Link href={child.href} />}>
+                          <span>{child.title}</span>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    ))}
+                  </SidebarMenuSub>
                 )}
               </SidebarMenuItem>
+            )}
+
+            {navItems.slice(1).map((item) => (
+              <NavItem key={item.href} item={item} pathname={pathname} />
             ))}
           </SidebarMenu>
         </SidebarGroup>
