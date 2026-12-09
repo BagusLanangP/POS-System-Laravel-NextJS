@@ -8,21 +8,34 @@ import { api, type Product } from "@/lib/api";
 interface ProductPickerProps {
   onPick: (product: Product) => void;
   autoFocus?: boolean;
+  disabled?: boolean;
 }
 
 interface Found {
+  /** "type": hasil ketikan (tampil selama teks sama); "enter": hasil Enter (kolom sudah dikosongkan). */
+  source: "type" | "enter";
   query: string;
   products: Product[];
   error: string | null;
 }
 
 /** Cari produk (ketik atau scan barcode lalu Enter). Setelah memilih, kolom dikosongkan dan tetap fokus. */
-export function ProductPicker({ onPick, autoFocus }: ProductPickerProps) {
+export function ProductPicker({ onPick, autoFocus, disabled }: ProductPickerProps) {
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Found | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const inputValueRef = useRef("");
+  const requestId = useRef(0);
+  const onPickRef = useRef(onPick);
+
+  useEffect(() => {
+    onPickRef.current = onPick;
+  });
+
+  // Fokus kembali setelah picker diaktifkan lagi (mis. selesai menyimpan).
+  useEffect(() => {
+    if (!disabled) inputRef.current?.focus();
+  }, [disabled]);
 
   // Cari setelah berhenti mengetik 250 ms.
   useEffect(() => {
@@ -36,10 +49,10 @@ export function ProductPicker({ onPick, autoFocus }: ProductPickerProps) {
     api
       .products({ search: query, is_active: 1, per_page: 10 })
       .then(({ data }) => {
-        if (!cancelled) setFound({ query, products: data, error: null });
+        if (!cancelled) setFound({ source: "type", query, products: data, error: null });
       })
       .catch((e: Error) => {
-        if (!cancelled) setFound({ query, products: [], error: e.message });
+        if (!cancelled) setFound({ source: "type", query, products: [], error: e.message });
       });
     return () => {
       cancelled = true;
@@ -47,10 +60,7 @@ export function ProductPicker({ onPick, autoFocus }: ProductPickerProps) {
   }, [query]);
 
   function pick(product: Product) {
-    onPick(product);
-    inputValueRef.current = "";
-    setInput("");
-    setQuery("");
+    onPickRef.current(product);
     setFound(null);
     inputRef.current?.focus();
   }
@@ -58,19 +68,32 @@ export function ProductPicker({ onPick, autoFocus }: ProductPickerProps) {
   async function onEnter() {
     const text = input.trim();
     if (!text) return;
-    // Scanner mengetik cepat lalu Enter: cari langsung, tanpa menunggu jeda mengetik.
+    // Kosongkan kolom sekarang: scan berikutnya tidak boleh menyambung ke teks ini.
+    // Setiap Enter diselesaikan sendiri-sendiri, jadi tidak ada scan yang hilang.
+    const id = ++requestId.current;
+    setInput("");
+    setQuery("");
+    setFound(null);
     try {
       const { data } = await api.products({ search: text, is_active: 1, per_page: 10 });
-      if (inputValueRef.current.trim() !== text) return; // sudah berubah, abaikan respons lama
-      if (data.length === 1) pick(data[0]);
-      else setFound({ query: text, products: data, error: null });
+      if (data.length === 1) {
+        pick(data[0]);
+      } else if (id === requestId.current) {
+        setFound({ source: "enter", query: text, products: data, error: null });
+      }
     } catch (e) {
-      if (inputValueRef.current.trim() !== text) return;
-      setFound({ query: text, products: [], error: e instanceof Error ? e.message : "Gagal mencari produk." });
+      if (id === requestId.current) {
+        setFound({
+          source: "enter",
+          query: text,
+          products: [],
+          error: e instanceof Error ? e.message : "Gagal mencari produk.",
+        });
+      }
     }
   }
 
-  const current = found && found.query === input.trim() ? found : null;
+  const current = found && (found.source === "enter" || found.query === input.trim()) ? found : null;
 
   return (
     <div className="relative">
@@ -79,16 +102,17 @@ export function ProductPicker({ onPick, autoFocus }: ProductPickerProps) {
         ref={inputRef}
         aria-label="Cari produk"
         autoFocus={autoFocus}
+        disabled={disabled}
         autoComplete="off"
         placeholder="Scan barcode atau cari nama/SKU lalu Enter…"
         className="pl-8"
         value={input}
         onChange={(e) => {
-          inputValueRef.current = e.target.value;
           setInput(e.target.value);
+          setFound((f) => (f?.source === "enter" ? null : f));
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
             void onEnter();
           }
@@ -99,7 +123,7 @@ export function ProductPicker({ onPick, autoFocus }: ProductPickerProps) {
           {current.error ? (
             <p className="p-3 text-sm text-destructive">{current.error}</p>
           ) : current.products.length === 0 ? (
-            <p className="p-3 text-sm text-muted-foreground">Produk tidak ditemukan.</p>
+            <p className="p-3 text-sm text-muted-foreground">{current.source === "enter" ? `Produk "${current.query}" tidak ditemukan.` : "Produk tidak ditemukan."}</p>
           ) : (
             <ul className="max-h-64 overflow-y-auto">
               {current.products.map((p) => (

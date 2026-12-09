@@ -79,20 +79,21 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
   }
 
   function addProduct(product: Product) {
-    if (rows.some((r) => r.product_id === product.id)) {
-      changeRows((prev) =>
-        prev.map((r) => (r.product_id === product.id ? { ...r, qty: Math.min(r.qty + 1, MAX_QTY) } : r)),
-      );
-      return;
-    }
-    if (rows.length >= MAX_ROWS) {
-      toast.error(`Maksimal ${MAX_ROWS} produk per penerimaan.`);
-      return;
-    }
-    changeRows((prev) => [
-      ...prev,
-      { product_id: product.id, sku: product.sku, name: product.name, unit: product.unit, qty: 1, cost: 0 },
-    ]);
+    // Satu updater: cek ada/tidak, batas baris, dan batas qty memakai state terbaru,
+    // jadi dua pick beruntun untuk produk yang sama tidak membuat baris ganda.
+    changeRows((prev) => {
+      if (prev.some((r) => r.product_id === product.id)) {
+        return prev.map((r) => (r.product_id === product.id ? { ...r, qty: Math.min(r.qty + 1, MAX_QTY) } : r));
+      }
+      if (prev.length >= MAX_ROWS) {
+        toast.error(`Maksimal ${MAX_ROWS} produk per penerimaan.`, { id: "receipt-max-rows" });
+        return prev;
+      }
+      return [
+        ...prev,
+        { product_id: product.id, sku: product.sku, name: product.name, unit: product.unit, qty: 1, cost: 0 },
+      ];
+    });
   }
 
   function updateRow(productId: number, patch: Partial<Row>) {
@@ -184,7 +185,7 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
           </div>
         </div>
 
-        <ProductPicker onPick={addProduct} autoFocus />
+        <ProductPicker onPick={addProduct} autoFocus disabled={busy} />
 
         <div className="overflow-auto rounded-lg border">
           <Table>
