@@ -44,6 +44,8 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
   const [documentNo, setDocumentNo] = useState("");
   const [note, setNote] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
+  const rowsRef = useRef<Row[]>([]);
+  const [uncertain, setUncertain] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverErrors, setServerErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -73,8 +75,13 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
     };
   }, [key, outletId, page]);
 
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
   function changeRows(next: (prev: Row[]) => Row[]) {
     setRows(next);
+    setUncertain(false);
     setServerErrors({}); // indeks baris bisa bergeser, jadi pesan server lama tidak dipakai lagi
   }
 
@@ -110,18 +117,24 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
     setBusy(true);
     setServerErrors({});
     setFormError(null);
+    setUncertain(false);
     try {
+      const submitted = rows.map((r) => ({ product_id: r.product_id, qty: r.qty, unit_cost: r.cost }));
       await api.createStockReceipt(outletId, {
         ...(supplier.trim() ? { supplier_name: supplier.trim() } : {}),
         ...(documentNo.trim() ? { document_no: documentNo.trim() } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
-        items: rows.map((r) => ({ product_id: r.product_id, qty: r.qty, unit_cost: r.cost })),
+        items: submitted,
       });
       toast.success("Penerimaan barang disimpan.");
-      setSupplier("");
-      setDocumentNo("");
-      setNote("");
-      setRows([]);
+      // Hanya baris yang benar-benar terkirim yang dibuang; produk yang baru di-scan saat menyimpan tetap ada.
+      const sent = new Set(submitted.map((i) => i.product_id));
+      if (rowsRef.current.every((r) => sent.has(r.product_id))) {
+        setSupplier("");
+        setDocumentNo("");
+        setNote("");
+      }
+      setRows((prev) => prev.filter((r) => !sent.has(r.product_id)));
       setPage(1);
       setReloadToken((t) => t + 1);
     } catch (e) {
@@ -135,6 +148,12 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
         const message = e instanceof Error ? e.message : "Gagal menyimpan penerimaan.";
         setFormError(message);
         toast.error(message);
+        if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) {
+          // Respons bisa hilang padahal data sudah tersimpan: muat ulang riwayat dan minta pengguna memeriksanya.
+          setUncertain(true);
+          setPage(1);
+          setReloadToken((t) => t + 1);
+        }
       }
     } finally {
       submitting.current = false;
@@ -155,7 +174,10 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
               maxLength={150}
               disabled={busy}
               value={supplier}
-              onChange={(e) => setSupplier(e.target.value)}
+              onChange={(e) => {
+                setSupplier(e.target.value);
+                setUncertain(false);
+              }}
             />
             {serverErrors.supplier_name && (
               <p className="text-sm text-destructive">{serverErrors.supplier_name[0]}</p>
@@ -168,7 +190,10 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
               maxLength={100}
               disabled={busy}
               value={documentNo}
-              onChange={(e) => setDocumentNo(e.target.value)}
+              onChange={(e) => {
+                setDocumentNo(e.target.value);
+                setUncertain(false);
+              }}
             />
             {serverErrors.document_no && <p className="text-sm text-destructive">{serverErrors.document_no[0]}</p>}
           </div>
@@ -179,7 +204,10 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
               maxLength={500}
               disabled={busy}
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => {
+                setNote(e.target.value);
+                setUncertain(false);
+              }}
             />
             {serverErrors.note && <p className="text-sm text-destructive">{serverErrors.note[0]}</p>}
           </div>
@@ -273,6 +301,17 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
 
         {serverErrors.items && <p className="text-sm text-destructive">{serverErrors.items[0]}</p>}
         {formError && <p className="text-sm text-destructive">{formError}</p>}
+        {uncertain && (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm"
+          >
+            <p>Status penyimpanan tidak pasti — periksa Riwayat penerimaan sebelum menyimpan ulang.</p>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setUncertain(false)}>
+              Tutup
+            </Button>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-muted-foreground">

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2Icon } from "lucide-react";
 import { useState } from "react";
 import { OpnameTab } from "@/components/stok/opname-tab";
 import { ReceiptTab } from "@/components/stok/receipt-tab";
@@ -28,16 +29,25 @@ export default function StokPage() {
 
 function StockScreen() {
   const { user } = useAuth();
-  const { outlet } = useOutlet();
+  const { outlet, missing } = useOutlet();
   const canManage = canManageStock(user?.role);
   const [tab, setTab] = useState<TabKey>("stock");
+  // Tab dipasang saat pertama dibuka dan tetap terpasang, supaya isian form tidak hilang saat pindah tab.
+  const [visited, setVisited] = useState<TabKey[]>(["stock"]);
+  const [stockRefresh, setStockRefresh] = useState(0);
 
   if (!outlet) {
     return (
       <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
-        Gerai belum tersedia.
+        {missing ? "Gerai belum tersedia." : <Loader2Icon className="size-6 animate-spin" />}
       </div>
     );
+  }
+
+  function selectTab(next: TabKey) {
+    if (next === "stock" && tab !== "stock") setStockRefresh((n) => n + 1); // tampilkan stok terbaru
+    setVisited((v) => (v.includes(next) ? v : [...v, next]));
+    setTab(next);
   }
 
   const tabs: { key: TabKey; label: string }[] = [{ key: "stock", label: "Stok" }];
@@ -55,7 +65,7 @@ function StockScreen() {
             type="button"
             role="tab"
             aria-selected={active === t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => selectTab(t.key)}
             className={cn(
               "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors",
               active === t.key
@@ -67,13 +77,19 @@ function StockScreen() {
           </button>
         ))}
       </div>
-      <div role="tabpanel" className="min-h-0 flex-1 text-muted-foreground">
-        {active === "stock" ? (
-          <StockTab outletId={outlet.id} canManage={canManage} />
-        ) : active === "receipt" ? (
-          <ReceiptTab outletId={outlet.id} canManage={canManage} />
-        ) : (
-          <OpnameTab key={outlet.id} outletId={outlet.id} canManage={canManage} />
+      <div className="min-h-0 flex-1 text-muted-foreground">
+        <div role="tabpanel" hidden={active !== "stock"} className="h-full">
+          <StockTab key={outlet.id} outletId={outlet.id} canManage={canManage} refreshToken={stockRefresh} />
+        </div>
+        {canManage && visited.includes("receipt") && (
+          <div role="tabpanel" hidden={active !== "receipt"} className="h-full">
+            <ReceiptTab key={outlet.id} outletId={outlet.id} canManage={canManage} />
+          </div>
+        )}
+        {canManage && visited.includes("opname") && (
+          <div role="tabpanel" hidden={active !== "opname"} className="h-full">
+            <OpnameTab key={outlet.id} outletId={outlet.id} canManage={canManage} />
+          </div>
         )}
       </div>
     </div>

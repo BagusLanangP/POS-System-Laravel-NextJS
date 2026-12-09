@@ -23,9 +23,11 @@ interface ListState {
 interface StockTabProps {
   outletId: number;
   canManage: boolean;
+  /** Naik setiap kali tab Stok dibuka lagi, supaya daftar dimuat ulang. */
+  refreshToken?: number;
 }
 
-export function StockTab({ outletId, canManage }: StockTabProps) {
+export function StockTab({ outletId, canManage, refreshToken = 0 }: StockTabProps) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [negative, setNegative] = useState(false);
@@ -46,7 +48,7 @@ export function StockTab({ outletId, canManage }: StockTabProps) {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const key = JSON.stringify([search, negative, page, outletId, reloadToken]);
+  const key = JSON.stringify([search, negative, page, outletId, reloadToken, refreshToken]);
   const loading = list.key !== key;
 
   useEffect(() => {

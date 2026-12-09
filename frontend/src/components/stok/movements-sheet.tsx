@@ -25,12 +25,13 @@ interface MovementsSheetProps {
 interface MovementsState {
   key: string;
   movements: StockMovement[];
+  total: number;
   error: string | null;
 }
 
 export function MovementsSheet({ open, onOpenChange, outletId, product }: MovementsSheetProps) {
   const [reloadToken, setReloadToken] = useState(0);
-  const [state, setState] = useState<MovementsState>({ key: "", movements: [], error: null });
+  const [state, setState] = useState<MovementsState>({ key: "", movements: [], total: 0, error: null });
 
   const productId = product?.product_id;
   const key = JSON.stringify([open, outletId, productId, reloadToken]);
@@ -41,11 +42,11 @@ export function MovementsSheet({ open, onOpenChange, outletId, product }: Moveme
     let cancelled = false;
     api
       .stockMovements(outletId, { product_id: productId, per_page: 100 })
-      .then(({ data }) => {
-        if (!cancelled) setState({ key, movements: data, error: null });
+      .then(({ data, meta }) => {
+        if (!cancelled) setState({ key, movements: data, total: meta?.total ?? data.length, error: null });
       })
       .catch((e: Error) => {
-        if (!cancelled) setState({ key, movements: [], error: e.message });
+        if (!cancelled) setState({ key, movements: [], total: 0, error: e.message });
       });
     return () => {
       cancelled = true;
@@ -99,6 +100,11 @@ export function MovementsSheet({ open, onOpenChange, outletId, product }: Moveme
                 </li>
               ))}
             </ul>
+          )}
+          {current && !current.error && current.total > current.movements.length && (
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              Menampilkan {formatNumber(current.movements.length)} mutasi terbaru dari {formatNumber(current.total)}
+            </p>
           )}
         </div>
       </SheetContent>

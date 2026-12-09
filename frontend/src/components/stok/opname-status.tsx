@@ -1,3 +1,4 @@
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type OpnameItemStatus = "match" | "over" | "short";
@@ -14,5 +15,5 @@ export function OpnameStatus({ status }: { status: OpnameItemStatus }) {
 }
 
 export function signed(value: number): string {
-  return value > 0 ? `+${value}` : String(value);
+  return value > 0 ? `+${formatNumber(value)}` : formatNumber(value);
 }

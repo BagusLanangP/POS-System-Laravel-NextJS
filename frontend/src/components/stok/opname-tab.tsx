@@ -40,6 +40,7 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
   const [serverErrors, setServerErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<StockOpname | null>(null);
+  const [uncertain, setUncertain] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const submitting = useRef(false);
   const countedInputs = useRef<Record<number, HTMLInputElement | null>>({});
@@ -50,7 +51,10 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
   function commit(next: Row[], keepErrors = false) {
     rowsRef.current = next;
     setRows(next);
-    if (!keepErrors) setServerErrors({}); // indeks baris bisa bergeser, pesan server lama tidak dipakai lagi
+    if (!keepErrors) {
+      setServerErrors({});
+      setUncertain(false);
+    } // indeks baris bisa bergeser, pesan server lama tidak dipakai lagi
   }
 
   function patchRow(productId: number, patch: Partial<Row>, keepErrors = false) {
@@ -66,10 +70,16 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
     loadSeq.current[productId] = seq;
     patchRow(productId, { system: null, systemError: null }, true);
     api
-      .stock(outletId, { search: sku, per_page: 5 })
+      .stock(outletId, { search: sku, per_page: 100 })
       .then(({ data }) => {
         if (loadSeq.current[productId] !== seq) return;
-        patchRow(productId, { system: data.find((b) => b.product_id === productId)?.qty ?? 0, systemError: null }, true);
+        const found = data.find((b) => b.product_id === productId);
+        // Daftar stok memuat semua produk aktif, jadi "tidak ada" berarti pencarian meleset, bukan stok 0.
+        if (!found) {
+          patchRow(productId, { system: null, systemError: "Stok sistem tidak ditemukan, coba lagi" }, true);
+          return;
+        }
+        patchRow(productId, { system: found.qty, systemError: null }, true);
       })
       .catch((e: Error) => {
         if (loadSeq.current[productId] !== seq) return;
@@ -112,16 +122,21 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
     setBusy(true);
     setServerErrors({});
     setFormError(null);
+    setUncertain(false);
     try {
-      const { data } = await api.createStockOpname(outletId, {
-        reason: reason.trim(),
-        items: rowsRef.current.map((r) => ({ product_id: r.product_id, counted_qty: Number.parseInt(r.counted, 10) })),
-      });
+      const submitted = rowsRef.current.map((r) => ({
+        product_id: r.product_id,
+        counted_qty: Number.parseInt(r.counted, 10),
+      }));
+      const { data } = await api.createStockOpname(outletId, { reason: reason.trim(), items: submitted });
       toast.success("Stok opname disimpan.");
       setResult(data);
-      setReason("");
-      loadSeq.current = {};
-      commit([]);
+      // Hanya baris yang benar-benar terkirim yang dibuang; produk yang baru di-scan saat menyimpan tetap ada.
+      const sent = new Set(submitted.map((i) => i.product_id));
+      for (const id of sent) delete loadSeq.current[id];
+      const remaining = rowsRef.current.filter((r) => !sent.has(r.product_id));
+      if (remaining.length === 0) setReason("");
+      commit(remaining);
       setReloadToken((t) => t + 1);
     } catch (e) {
       if (e instanceof ApiError && e.errors) {
@@ -134,6 +149,11 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
         const message = e instanceof Error ? e.message : "Gagal menyimpan stok opname.";
         setFormError(message);
         toast.error(message);
+        if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) {
+          // Respons bisa hilang padahal data sudah tersimpan: muat ulang riwayat dan minta pengguna memeriksanya.
+          setUncertain(true);
+          setReloadToken((t) => t + 1);
+        }
       }
     } finally {
       submitting.current = false;
@@ -155,7 +175,10 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
             disabled={busy}
             placeholder="Mis. hitung fisik akhir bulan"
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => {
+              setReason(e.target.value);
+              setUncertain(false);
+            }}
           />
           {serverErrors.reason && <p className="text-sm text-destructive">{serverErrors.reason[0]}</p>}
         </div>
@@ -266,6 +289,17 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
 
         {serverErrors.items && <p className="text-sm text-destructive">{serverErrors.items[0]}</p>}
         {formError && <p className="text-sm text-destructive">{formError}</p>}
+        {uncertain && (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm"
+          >
+            <p>Status penyimpanan tidak pasti — periksa Riwayat opname sebelum menyimpan ulang.</p>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setUncertain(false)}>
+              Tutup
+            </Button>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-muted-foreground">
