@@ -56,27 +56,62 @@ interface NavEntry {
   roles?: Role[];
 }
 
-const navItems: NavEntry[] = [
-  { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true },
+const kasirItem: NavEntry = { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true };
+
+const otherItems: NavEntry[] = [
   { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: false },
   // Khusus admin (BP-12: audit log hanya dibaca admin). Halamannya menyusul.
   { title: "Log aktivitas", href: "/log-aktivitas", icon: HistoryIcon, ready: false, roles: ["admin"] },
-  { title: "Pengaturan", href: "/pengaturan", icon: SettingsIcon, ready: false, roles: ["admin"] },
 ];
 
-interface ProdukChild {
+interface NavChild {
   title: string;
   href: string;
+  /** Peran yang boleh melihat item ini. */
   visible: (role: Role | undefined) => boolean;
+  /** false = halaman belum dibuat: tampil nonaktif dengan tanda "Segera". Bawaan true. */
+  ready?: boolean;
 }
 
-/** Isi sub-menu Produk; setiap item hanya tampil untuk peran yang boleh membukanya. */
-const produkChildren: ProdukChild[] = [
-  { title: "Daftar produk", href: "/produk", visible: (role) => role === "admin" },
-  { title: "Stok", href: "/produk/stok", visible: () => true },
-  { title: "Barang masuk", href: "/produk/barang-masuk", visible: canManageStock },
-  { title: "Stok opname", href: "/produk/opname", visible: canManageStock },
-];
+interface NavGroupSpec {
+  id: string;
+  title: string;
+  icon: React.ComponentType;
+  /** Grup dianggap aktif (dan terbuka otomatis) saat alamat halaman berawalan ini. */
+  basePath: string;
+  children: NavChild[];
+}
+
+const isAdmin = (role: Role | undefined) => role === "admin";
+
+const produkGroup: NavGroupSpec = {
+  id: "produk",
+  title: "Produk",
+  icon: PackageIcon,
+  basePath: "/produk",
+  children: [
+    { title: "Daftar produk", href: "/produk", visible: isAdmin },
+    { title: "Stok", href: "/produk/stok", visible: () => true },
+    { title: "Barang masuk", href: "/produk/barang-masuk", visible: canManageStock },
+    { title: "Stok opname", href: "/produk/opname", visible: canManageStock },
+  ],
+};
+
+/** Pengaturan khusus admin. Semua halamannya menyusul; sub-menu sudah disiapkan. */
+const pengaturanGroup: NavGroupSpec = {
+  id: "pengaturan",
+  title: "Pengaturan",
+  icon: SettingsIcon,
+  basePath: "/pengaturan",
+  children: [
+    { title: "Pengguna", href: "/pengaturan/pengguna", visible: isAdmin, ready: false },
+    { title: "Peran", href: "/pengaturan/peran", visible: isAdmin, ready: false },
+    { title: "Hak akses", href: "/pengaturan/hak-akses", visible: isAdmin, ready: false },
+    { title: "Gerai", href: "/pengaturan/gerai", visible: isAdmin, ready: false },
+    { title: "Kategori produk", href: "/pengaturan/kategori", visible: isAdmin, ready: false },
+    { title: "Struk & printer", href: "/pengaturan/struk", visible: isAdmin, ready: false },
+  ],
+};
 
 function initials(name: string): string {
   return name
@@ -107,20 +142,59 @@ function NavItem({ item, pathname }: { item: NavEntry; pathname: string }) {
   );
 }
 
+function NavGroup({ group, pathname, role }: { group: NavGroupSpec; pathname: string; role: Role | undefined }) {
+  const inGroup = pathname === group.basePath || pathname.startsWith(`${group.basePath}/`);
+  // Terbuka otomatis saat pengguna masuk ke salah satu halamannya; tetap bisa dibuka/ditutup manual.
+  const [open, setOpen] = useState(inGroup);
+  const [wasInGroup, setWasInGroup] = useState(inGroup);
+  if (inGroup !== wasInGroup) {
+    setWasInGroup(inGroup);
+    if (inGroup) setOpen(true);
+  }
+
+  const children = group.children.filter((child) => child.visible(role));
+  if (children.length === 0) return null;
+
+  const submenuId = `submenu-${group.id}`;
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        tooltip={group.title}
+        isActive={inGroup}
+        aria-expanded={open}
+        aria-controls={submenuId}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <group.icon />
+        <span>{group.title}</span>
+        <ChevronDownIcon className={`ml-auto transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </SidebarMenuButton>
+      {open && (
+        <SidebarMenuSub id={submenuId}>
+          {children.map((child) => (
+            <SidebarMenuSubItem key={child.href}>
+              {child.ready === false ? (
+                <SidebarMenuSubButton aria-disabled render={<span />}>
+                  <span>{child.title}</span>
+                  <span className="ml-auto text-[10px] text-muted-foreground">Segera</span>
+                </SidebarMenuSubButton>
+              ) : (
+                <SidebarMenuSubButton isActive={pathname === child.href} render={<Link href={child.href} />}>
+                  <span>{child.title}</span>
+                </SidebarMenuSubButton>
+              )}
+            </SidebarMenuSubItem>
+          ))}
+        </SidebarMenuSub>
+      )}
+    </SidebarMenuItem>
+  );
+}
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const { outlet } = useOutlet();
-  const inProduk = pathname === "/produk" || pathname.startsWith("/produk/");
-  const visibleProdukChildren = produkChildren.filter((child) => child.visible(user?.role));
-  // Sub-menu Produk terbuka otomatis saat pengguna berada di salah satu halamannya; bisa dibuka/ditutup manual.
-  const [produkOpen, setProdukOpen] = useState(inProduk);
-  const [wasInProduk, setWasInProduk] = useState(inProduk);
-  if (inProduk !== wasInProduk) {
-    setWasInProduk(inProduk);
-    if (inProduk) setProdukOpen(true);
-  }
-
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -143,46 +217,14 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>Menu</SidebarGroupLabel>
           <SidebarMenu>
-            {navItems.slice(0, 1).map((item) => (
-              <NavItem key={item.href} item={item} pathname={pathname} />
-            ))}
-
-            {visibleProdukChildren.length > 0 && (
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip="Produk"
-                  isActive={inProduk}
-                  aria-expanded={produkOpen}
-                  aria-controls="submenu-produk"
-                  onClick={() => setProdukOpen((open) => !open)}
-                >
-                  <PackageIcon />
-                  <span>Produk</span>
-                  <ChevronDownIcon
-                    className={`ml-auto transition-transform ${produkOpen ? "rotate-180" : ""}`}
-                    aria-hidden
-                  />
-                </SidebarMenuButton>
-                {produkOpen && (
-                  <SidebarMenuSub id="submenu-produk">
-                    {visibleProdukChildren.map((child) => (
-                      <SidebarMenuSubItem key={child.href}>
-                        <SidebarMenuSubButton isActive={pathname === child.href} render={<Link href={child.href} />}>
-                          <span>{child.title}</span>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    ))}
-                  </SidebarMenuSub>
-                )}
-              </SidebarMenuItem>
-            )}
-
-            {navItems
-              .slice(1)
+            <NavItem item={kasirItem} pathname={pathname} />
+            <NavGroup group={produkGroup} pathname={pathname} role={user?.role} />
+            {otherItems
               .filter((item) => !item.roles || (user && item.roles.includes(user.role)))
               .map((item) => (
-              <NavItem key={item.href} item={item} pathname={pathname} />
-            ))}
+                <NavItem key={item.href} item={item} pathname={pathname} />
+              ))}
+            <NavGroup group={pengaturanGroup} pathname={pathname} role={user?.role} />
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
