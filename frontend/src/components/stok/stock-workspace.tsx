@@ -5,6 +5,7 @@ import { useState } from "react";
 import { OpnameTab } from "@/components/stok/opname-tab";
 import { ReceiptTab } from "@/components/stok/receipt-tab";
 import { StockTab } from "@/components/stok/stock-tab";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/lib/auth";
@@ -65,6 +66,9 @@ export function StockWorkspace({ section }: StockWorkspaceProps) {
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
           <h1 className="font-semibold">{active ? TITLES[active] : "Stok"}</h1>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
         </header>
         {!outlet ? (
           <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
