@@ -70,6 +70,9 @@ export interface Category {
   id: number;
   name: string;
   parent_id: number | null;
+  /** Hanya ada di respons daftar kategori. */
+  children_count?: number;
+  products_count?: number;
 }
 
 export interface ProductBarcode {
@@ -391,6 +394,10 @@ export const api = {
   products: (query: ProductQuery) => request<Product[]>("GET", "/products", { query: { ...query } }),
   product: (id: number) => request<Product>("GET", `/products/${id}`),
   categories: () => request<Category[]>("GET", "/categories"),
+  createCategory: (body: { name: string; parent_id: number | null }) => request<Category>("POST", "/categories", { body }),
+  updateCategory: (id: number, body: { name: string; parent_id: number | null }) =>
+    request<Category>("PATCH", `/categories/${id}`, { body }),
+  deleteCategory: (id: number) => request<null>("DELETE", `/categories/${id}`),
   dailyOutletReport: (outletId: number, date?: string) =>
     request<OutletReport>("GET", "/reports/daily-outlet", { query: { outlet_id: outletId, date } }),
   dailyCashierReport: (outletId: number, date?: string) =>

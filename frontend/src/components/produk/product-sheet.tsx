@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -355,6 +356,15 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
                     </option>
                   ))}
                 </NativeSelect>
+                {categories.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Belum ada kategori?{" "}
+                    <Link href="/pengaturan/kategori" className="underline">
+                      Buat dulu di Pengaturan → Kategori produk
+                    </Link>
+                    .
+                  </p>
+                )}
               </Field>
               <Field label="Satuan" htmlFor="unit" error={errors.unit}>
                 <NativeSelect
