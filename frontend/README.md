@@ -27,8 +27,9 @@ Data produk demo berasal dari `MasterDataSeeder`.
 | `/login` | Login (token Bearer Sanctum, disimpan di `localStorage`) |
 | `/kasir` | Layar kasir: scan barcode, keranjang, cari manual, pembayaran |
 | `/produk` | Produk (khusus admin): daftar, tambah/ubah produk, barcode, harga di gerai aktif |
+| `/laporan` | Laporan harian (admin, kepala toko, supervisor): angka gerai dan per kasir, selisih kas |
 
-Menu Stok dan Laporan masih "segera".
+Menu Stok masih "segera".
 
 ## Halaman produk
 
@@ -85,6 +86,7 @@ src/
 ├── components/
 │   ├── kasir/            keranjang, shift, dialog bayar, struk
 │   ├── produk/           tabel produk, panel tambah/ubah, editor barcode
+│   ├── laporan/          ringkasan harian dan tabel per kasir
 │   └── ui/               komponen shadcn/ui
 └── lib/
     ├── api.ts            klien API + tipe respons

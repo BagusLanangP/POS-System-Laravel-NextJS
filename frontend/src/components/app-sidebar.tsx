@@ -42,7 +42,7 @@ const navItems = [
   { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true as const },
   { title: "Produk", href: "/produk", icon: PackageIcon, ready: "admin" as const },
   { title: "Stok", href: "/stok", icon: BoxesIcon, ready: false },
-  { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: false },
+  { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: "supervising" as const },
 ];
 
 function initials(name: string): string {
@@ -80,9 +80,14 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>Menu</SidebarGroupLabel>
           <SidebarMenu>
-            {navItems.map((item) => (
+            {navItems
+              // Laporan memang bukan untuk kasir, jadi disembunyikan (bukan ditandai "Segera").
+              .filter((item) => !(item.ready === "supervising" && user?.role === "cashier"))
+              .map((item) => (
               <SidebarMenuItem key={item.href}>
-                {item.ready === true || (item.ready === "admin" && user?.role === "admin") ? (
+                {item.ready === true ||
+                (item.ready === "admin" && user?.role === "admin") ||
+                (item.ready === "supervising" && user && user.role !== "cashier") ? (
                   <SidebarMenuButton
                     tooltip={item.title}
                     isActive={pathname.startsWith(item.href)}

@@ -88,6 +88,37 @@ export interface CreateProductBody {
 
 export type UpdateProductBody = Partial<{ name: string; category_id: number; unit: Unit; is_active: boolean }>;
 
+export interface SalesMetrics {
+  sales_count: number;
+  gross_total: number;
+  discount_total: number;
+  net_total: number;
+  average_per_sale: number;
+  /** Uang tunai diterima dikurangi kembalian. */
+  cash_net: number;
+  qris_total: number;
+  edc_total: number;
+  void_count: number;
+  void_total: number;
+}
+
+interface ReportHeader {
+  outlet: { id: number; code: string; name: string };
+  date: string;
+}
+
+export type OutletReport = ReportHeader & SalesMetrics;
+
+export type CashierReportRow = SalesMetrics & {
+  cashier: { id: number; name: string; username: string };
+  shift_count: number;
+  open_shift_count: number;
+  /** null = belum ada shift yang ditutup, jadi selisih belum diketahui. */
+  cash_difference: number | null;
+};
+
+export type CashierReport = ReportHeader & { cashiers: CashierReportRow[] };
+
 export interface Shift {
   id: number;
   outlet_id: number;
@@ -259,6 +290,10 @@ export const api = {
   products: (query: ProductQuery) => request<Product[]>("GET", "/products", { query: { ...query } }),
   product: (id: number) => request<Product>("GET", `/products/${id}`),
   categories: () => request<Category[]>("GET", "/categories"),
+  dailyOutletReport: (outletId: number, date?: string) =>
+    request<OutletReport>("GET", "/reports/daily-outlet", { query: { outlet_id: outletId, date } }),
+  dailyCashierReport: (outletId: number, date?: string) =>
+    request<CashierReport>("GET", "/reports/daily-cashier", { query: { outlet_id: outletId, date } }),
   createProduct: (body: CreateProductBody) => request<Product>("POST", "/products", { body }),
   updateProduct: (id: number, body: UpdateProductBody) => request<Product>("PATCH", `/products/${id}`, { body }),
   addBarcode: (productId: number, barcode: string, isPrimary: boolean) =>
