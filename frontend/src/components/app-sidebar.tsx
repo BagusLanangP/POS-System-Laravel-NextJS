@@ -104,7 +104,7 @@ const pengaturanGroup: NavGroupSpec = {
   icon: SettingsIcon,
   basePath: "/pengaturan",
   children: [
-    { title: "Pengguna", href: "/pengaturan/pengguna", visible: isAdmin, ready: false },
+    { title: "Pengguna", href: "/pengaturan/pengguna", visible: isAdmin },
     { title: "Peran", href: "/pengaturan/peran", visible: isAdmin, ready: false },
     { title: "Hak akses", href: "/pengaturan/hak-akses", visible: isAdmin, ready: false },
     { title: "Gerai", href: "/pengaturan/gerai", visible: isAdmin, ready: false },

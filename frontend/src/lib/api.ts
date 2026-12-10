@@ -19,6 +19,28 @@ export interface User {
   role: Role;
   outlet_id: number | null;
   outlet: Outlet | null;
+  /** Hanya ada di respons daftar/ubah user (kelola user). */
+  has_pin?: boolean;
+  is_active?: boolean;
+}
+
+export interface CreateUserBody {
+  name: string;
+  username: string;
+  password: string;
+  role: Role;
+  outlet_id: number | null;
+  pin?: string;
+}
+
+export interface UpdateUserBody {
+  name?: string;
+  username?: string;
+  password?: string;
+  role?: Role;
+  outlet_id?: number | null;
+  pin?: string;
+  is_active?: boolean;
 }
 
 export interface LookupResult {
@@ -300,6 +322,9 @@ export const api = {
   me: () => request<User>("GET", "/auth/me"),
   logout: () => request<null>("POST", "/auth/logout"),
   outlets: () => request<Outlet[]>("GET", "/outlets", { query: { per_page: 100 } }),
+  users: (query: { page?: number; per_page?: number } = {}) => request<User[]>("GET", "/users", { query }),
+  createUser: (body: CreateUserBody) => request<User>("POST", "/users", { body }),
+  updateUser: (id: number, body: UpdateUserBody) => request<User>("PATCH", `/users/${id}`, { body }),
   lookup: (query: { barcode?: string; product_id?: number; outlet_id?: number }) =>
     request<LookupResult>("GET", "/products/lookup", { query }),
   currentShift: () => request<Shift | null>("GET", "/shifts/current"),
