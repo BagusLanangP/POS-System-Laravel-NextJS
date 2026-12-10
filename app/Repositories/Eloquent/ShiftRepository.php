@@ -86,8 +86,14 @@ class ShiftRepository implements ShiftRepositoryInterface
             $totals[$method->value] = (int) ($byMethod[$method->value] ?? 0);
         }
 
+        $voidCount = Sale::query()
+            ->where('shift_id', $shift->id)
+            ->where('status', SaleStatus::Voided)
+            ->count();
+
         return [
             'sales_count' => (int) $sales->sales_count,
+            'void_count' => $voidCount,
             'change_out' => (int) $sales->change_out,
             'totals_by_method' => $totals,
         ];

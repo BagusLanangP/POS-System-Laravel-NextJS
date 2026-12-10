@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\SaleStatus;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
@@ -11,7 +12,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * Data transaksi untuk struk dan cetak ulang. Modal (unit_cost) tidak pernah
  * ikut. items dan payments hanya ada kalau relasinya dimuat; muat outlet
- * dan cashier lebih dulu.
+ * dan cashier lebih dulu (dan voidedBy/voidApprover untuk sale voided).
  *
  * @mixin Sale
  */
@@ -28,6 +29,12 @@ class SaleResource extends JsonResource
             'business_date' => $this->business_date->toDateString(),
             'created_at' => $this->created_at?->toIso8601String(),
             'status' => $this->status->value,
+            'void' => $this->status === SaleStatus::Voided ? [
+                'voided_at' => $this->voided_at?->toIso8601String(),
+                'reason' => $this->void_reason,
+                'voided_by' => ['id' => $this->voidedBy->id, 'name' => $this->voidedBy->name],
+                'approved_by' => ['id' => $this->voidApprover->id, 'name' => $this->voidApprover->name],
+            ] : null,
             'shift_id' => $this->shift_id,
             'outlet' => [
                 'code' => $this->outlet->code,

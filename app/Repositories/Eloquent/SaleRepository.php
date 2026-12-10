@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\SaleStatus;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Repositories\Contracts\SaleRepositoryInterface;
@@ -42,11 +43,27 @@ class SaleRepository implements SaleRepositoryInterface
     public function paginate(?int $outletId, ?int $cashierId, ?int $shiftId, int $perPage): LengthAwarePaginator
     {
         return Sale::query()
-            ->with(['outlet', 'cashier'])
+            ->with(['outlet', 'cashier', 'voidedBy', 'voidApprover'])
             ->when($outletId !== null, fn ($q) => $q->where('outlet_id', $outletId))
             ->when($cashierId !== null, fn ($q) => $q->where('cashier_id', $cashierId))
             ->when($shiftId !== null, fn ($q) => $q->where('shift_id', $shiftId))
             ->orderByDesc('id')
             ->paginate($perPage);
+    }
+
+    public function lockById(int $id): Sale
+    {
+        return Sale::query()->lockForUpdate()->findOrFail($id);
+    }
+
+    public function markVoided(Sale $sale, int $voidedBy, int $approvedBy, string $reason): void
+    {
+        $sale->forceFill([
+            'status' => SaleStatus::Voided,
+            'voided_at' => now(),
+            'voided_by' => $voidedBy,
+            'void_approved_by' => $approvedBy,
+            'void_reason' => $reason,
+        ])->save();
     }
 }

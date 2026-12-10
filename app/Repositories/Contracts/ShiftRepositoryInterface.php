@@ -41,7 +41,7 @@ interface ShiftRepositoryInterface
     /**
      * Ringkasan penjualan completed di shift ini.
      *
-     * @return array{sales_count: int, change_out: int, totals_by_method: array<string, int>}
+     * @return array{sales_count: int, void_count: int, change_out: int, totals_by_method: array<string, int>}
      */
     public function salesTotals(Shift $shift): array;
 }

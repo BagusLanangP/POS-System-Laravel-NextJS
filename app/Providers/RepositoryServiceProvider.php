@@ -6,6 +6,7 @@ use App\Repositories\Contracts\CategoryRepositoryInterface;
 use App\Repositories\Contracts\OutletPriceRepositoryInterface;
 use App\Repositories\Contracts\OutletRepositoryInterface;
 use App\Repositories\Contracts\ProductRepositoryInterface;
+use App\Repositories\Contracts\ReportRepositoryInterface;
 use App\Repositories\Contracts\SaleRepositoryInterface;
 use App\Repositories\Contracts\ShiftRepositoryInterface;
 use App\Repositories\Contracts\StockRepositoryInterface;
@@ -14,6 +15,7 @@ use App\Repositories\Eloquent\CategoryRepository;
 use App\Repositories\Eloquent\OutletPriceRepository;
 use App\Repositories\Eloquent\OutletRepository;
 use App\Repositories\Eloquent\ProductRepository;
+use App\Repositories\Eloquent\ReportRepository;
 use App\Repositories\Eloquent\SaleRepository;
 use App\Repositories\Eloquent\ShiftRepository;
 use App\Repositories\Eloquent\StockRepository;
@@ -30,6 +32,7 @@ class RepositoryServiceProvider extends ServiceProvider
         OutletPriceRepositoryInterface::class => OutletPriceRepository::class,
         OutletRepositoryInterface::class => OutletRepository::class,
         ProductRepositoryInterface::class => ProductRepository::class,
+        ReportRepositoryInterface::class => ReportRepository::class,
         SaleRepositoryInterface::class => SaleRepository::class,
         ShiftRepositoryInterface::class => ShiftRepository::class,
         StockRepositoryInterface::class => StockRepository::class,

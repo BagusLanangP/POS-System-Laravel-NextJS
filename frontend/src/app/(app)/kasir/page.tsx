@@ -544,7 +544,12 @@ function CashierScreen() {
         onFinished={focusScan}
       />
 
-      <SalesListDialog open={salesOpen} onOpenChange={setSalesOpen} onReprint={(sale) => printSale(sale, true)} />
+      <SalesListDialog
+        open={salesOpen}
+        onOpenChange={setSalesOpen}
+        onReprint={(sale) => printSale(sale, true)}
+        onVoided={(sale) => printSale(sale, false)}
+      />
 
       <Dialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <DialogContent className="sm:max-w-sm">

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\OutletPriceController;
 use App\Http\Controllers\Api\V1\ProductBarcodeController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductLookupController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\ShiftController;
 use App\Http\Controllers\Api\V1\StockController;
@@ -52,6 +53,11 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/sales', [SaleController::class, 'index']);
         Route::post('/sales', [SaleController::class, 'store']);
         Route::get('/sales/{sale}', [SaleController::class, 'show']);
+        Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->middleware('throttle:void');
+
+        // Laporan harian (BP-11)
+        Route::get('/reports/daily-outlet', [ReportController::class, 'dailyOutlet']);
+        Route::get('/reports/daily-cashier', [ReportController::class, 'dailyCashier']);
 
         Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);
         Route::get('/outlets/{outlet}/stock/movements', [StockController::class, 'movements']);

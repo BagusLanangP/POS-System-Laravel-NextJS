@@ -50,6 +50,7 @@ class ShiftService
         return [
             'shift' => $shift->load(['cashier', 'outlet']),
             'sales_count' => $totals['sales_count'],
+            'void_count' => $totals['void_count'],
             'totals_by_method' => $totals['totals_by_method'],
             'cash_in' => $totals['totals_by_method'][PaymentMethod::Cash->value],
             'change_out' => $totals['change_out'],

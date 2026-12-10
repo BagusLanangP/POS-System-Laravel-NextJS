@@ -30,11 +30,13 @@ Data produk demo berasal dari `MasterDataSeeder`.
 | `/produk/stok` | Stok gerai aktif: daftar qty, isi stok awal, riwayat mutasi |
 | `/produk/barang-masuk` | Catat barang masuk beserta harga beli (admin dan kepala toko) |
 | `/produk/opname` | Stok opname: hasil hitung fisik dan selisihnya (admin dan kepala toko) |
+| `/laporan` | Laporan harian (admin, kepala toko, supervisor): angka gerai dan per kasir, selisih kas |
+| `/pengaturan/pengguna` | Kelola akun (khusus admin): tambah/ubah, peran, gerai, PIN, nonaktifkan |
 
 Menu **Produk** di sidebar punya sub-menu: Daftar produk, Stok, Barang masuk, dan Stok opname. Tiap
 item hanya tampil untuk peran yang boleh membukanya. Alamat lama `/stok` otomatis pindah ke `/produk/stok`.
 
-Menu Laporan masih "segera".
+Menu Log aktivitas dan sebagian halaman Pengaturan masih "segera".
 
 ## Halaman produk
 
@@ -80,6 +82,11 @@ Menu Laporan masih "segera".
   (`pos.pendingCheckout.<userId>`, per kasir). Setelah refresh, layar menampilkan **Kirim ulang** dengan
   `client_uuid` yang sama, jadi transaksi tidak tercatat dua kali.
 
+- **Void (batalkan transaksi):** dari **Menu → Transaksi shift ini**, tekan **Batalkan** pada
+  transaksi, isi alasan, lalu supervisor/kepala toko mengetik username dan PIN-nya. Stok kembali,
+  uang tunai keluar dari hitungan laci, dan struk bertanda **DIBATALKAN** dicetak. Hanya transaksi
+  di shift yang masih terbuka. 5 kali PIN salah mengunci PIN supervisor itu 15 menit.
+
 ## Printer struk
 
 Struk dicetak dari browser setelah pembayaran (dan bisa dicetak ulang dari
@@ -107,6 +114,8 @@ src/
 ├── components/
 │   ├── kasir/            keranjang, shift, dialog bayar, struk
 │   ├── produk/           tabel produk, panel tambah/ubah, editor barcode
+│   ├── laporan/          ringkasan harian dan tabel per kasir
+│   ├── pengguna/         panel tambah/ubah akun
 │   └── ui/               komponen shadcn/ui
 └── lib/
     ├── api.ts            klien API + tipe respons

@@ -59,7 +59,8 @@ interface NavEntry {
 const kasirItem: NavEntry = { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true };
 
 const otherItems: NavEntry[] = [
-  { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: false },
+  // BP-11: laporan bukan untuk kasir.
+  { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: true, roles: ["admin", "store_head", "supervisor"] },
   // Khusus admin (BP-12: audit log hanya dibaca admin). Halamannya menyusul.
   { title: "Log aktivitas", href: "/log-aktivitas", icon: HistoryIcon, ready: false, roles: ["admin"] },
 ];
@@ -97,7 +98,7 @@ const produkGroup: NavGroupSpec = {
   ],
 };
 
-/** Pengaturan khusus admin. Semua halamannya menyusul; sub-menu sudah disiapkan. */
+/** Pengaturan khusus admin. Yang belum dibuat ditandai ready: false. */
 const pengaturanGroup: NavGroupSpec = {
   id: "pengaturan",
   title: "Pengaturan",
