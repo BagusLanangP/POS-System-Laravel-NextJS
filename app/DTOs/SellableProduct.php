@@ -3,6 +3,7 @@
 namespace App\DTOs;
 
 use App\Models\Product;
+use App\Models\Promo;
 
 /**
  * Produk yang sudah lolos semua syarat jual di satu gerai:
@@ -19,5 +20,8 @@ final readonly class SellableProduct
         public int $price,
         public int $stock,
         public ?string $barcode = null,
+        public ?Promo $promo = null,
+        /** Potongan per unit dari promo yang sedang berjalan. */
+        public int $discount = 0,
     ) {}
 }

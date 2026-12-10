@@ -14,9 +14,16 @@ final class QueryErrors
 
     private const FOREIGN_KEY_VIOLATION = '23503';
 
+    private const EXCLUSION_VIOLATION = '23P01';
+
     public static function isUniqueViolation(QueryException $e, string $constraint): bool
     {
         return self::matches($e, self::UNIQUE_VIOLATION, $constraint);
+    }
+
+    public static function isExclusionViolation(QueryException $e, string $constraint): bool
+    {
+        return self::matches($e, self::EXCLUSION_VIOLATION, $constraint);
     }
 
     public static function isForeignKeyViolation(QueryException $e): bool

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\OutletPriceController;
 use App\Http\Controllers\Api\V1\ProductBarcodeController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductLookupController;
+use App\Http\Controllers\Api\V1\PromoController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\ShiftController;
@@ -41,7 +42,9 @@ Route::prefix('v1')->group(function (): void {
         Route::put('/outlets/{outlet}/prices', [OutletPriceController::class, 'upsert']);
         Route::delete('/outlets/{outlet}/prices/{product}', [OutletPriceController::class, 'destroy']);
 
-        // Stok
+        // Promo (BP-05). Tidak ada hapus: promo dihentikan dengan is_active = false.
+        Route::apiResource('promos', PromoController::class)->only(['index', 'store', 'update']);
+
         // Shift kasir
         Route::get('/shifts', [ShiftController::class, 'index']);
         Route::get('/shifts/current', [ShiftController::class, 'current']);
@@ -59,6 +62,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/reports/daily-outlet', [ReportController::class, 'dailyOutlet']);
         Route::get('/reports/daily-cashier', [ReportController::class, 'dailyCashier']);
 
+        // Stok
         Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);
         Route::get('/outlets/{outlet}/stock/movements', [StockController::class, 'movements']);
         Route::post('/outlets/{outlet}/stock/initial', [StockController::class, 'initialize']);

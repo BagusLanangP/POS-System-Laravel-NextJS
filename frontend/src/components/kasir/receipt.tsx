@@ -80,8 +80,9 @@ export function Receipt({ sale, reprint, paperWidth }: { sale: Sale; reprint: bo
           <Row
             indent
             left={`${number.format(item.qty)} x ${number.format(item.unit_price)}`}
-            right={number.format(item.line_total)}
+            right={number.format(item.unit_price * item.qty)}
           />
+          {item.discount_amount > 0 && <Row indent left="Diskon" right={`-${number.format(item.discount_amount)}`} />}
         </div>
       ))}
       {rule}
