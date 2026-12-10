@@ -109,7 +109,7 @@ const pengaturanGroup: NavGroupSpec = {
     { title: "Peran", href: "/pengaturan/peran", visible: isAdmin, ready: false },
     { title: "Hak akses", href: "/pengaturan/hak-akses", visible: isAdmin, ready: false },
     { title: "Gerai", href: "/pengaturan/gerai", visible: isAdmin, ready: false },
-    { title: "Kategori produk", href: "/pengaturan/kategori", visible: isAdmin, ready: false },
+    { title: "Kategori produk", href: "/pengaturan/kategori", visible: isAdmin },
     { title: "Struk & printer", href: "/pengaturan/struk", visible: isAdmin, ready: false },
   ],
 };

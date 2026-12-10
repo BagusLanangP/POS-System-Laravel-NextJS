@@ -32,6 +32,7 @@ Data produk demo berasal dari `MasterDataSeeder`.
 | `/produk/opname` | Stok opname: hasil hitung fisik dan selisihnya (admin dan kepala toko) |
 | `/laporan` | Laporan harian (admin, kepala toko, supervisor): angka gerai dan per kasir, selisih kas |
 | `/pengaturan/pengguna` | Kelola akun (khusus admin): tambah/ubah, peran, gerai, PIN, nonaktifkan |
+| `/pengaturan/kategori` | Kategori produk (khusus admin): tambah/ubah, sub-kategori, hapus yang belum dipakai |
 
 Menu **Produk** di sidebar punya sub-menu: Daftar produk, Stok, Barang masuk, dan Stok opname. Tiap
 item hanya tampil untuk peran yang boleh membukanya. Alamat lama `/stok` otomatis pindah ke `/produk/stok`.
@@ -116,6 +117,7 @@ src/
 │   ├── produk/           tabel produk, panel tambah/ubah, editor barcode
 │   ├── laporan/          ringkasan harian dan tabel per kasir
 │   ├── pengguna/         panel tambah/ubah akun
+│   ├── kategori/         urutan pohon dan panel tambah/ubah kategori
 │   └── ui/               komponen shadcn/ui
 └── lib/
     ├── api.ts            klien API + tipe respons
