@@ -75,7 +75,16 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 {item.barcode && ` · ${item.barcode}`}
               </div>
             </td>
-            <td className="px-2 py-2 xl:px-3 text-right tabular-nums">{formatRupiah(item.price)}</td>
+            <td className="px-2 py-2 xl:px-3 text-right tabular-nums">
+              {item.discount ? (
+                <>
+                  <div className="text-xs text-muted-foreground line-through">{formatRupiah(item.price)}</div>
+                  <div className="font-medium text-primary">{formatRupiah(item.price - item.discount)}</div>
+                </>
+              ) : (
+                formatRupiah(item.price)
+              )}
+            </td>
             <td className="px-2 py-2 xl:px-3">
               <div className="flex items-center justify-center gap-1">
                 <Button
@@ -117,7 +126,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
               </div>
             </td>
             <td className="px-2 py-2 xl:px-3 text-right font-medium tabular-nums">
-              {formatRupiah(item.price * item.qty)}
+              {formatRupiah((item.price - (item.discount ?? 0)) * item.qty)}
             </td>
             <td className="px-2 py-2 xl:px-3">
               <Button

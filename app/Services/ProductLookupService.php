@@ -9,6 +9,7 @@ use App\Exceptions\ProductInactiveException;
 use App\Exceptions\ProductNotFoundException;
 use App\Models\Product;
 use App\Repositories\Contracts\ProductRepositoryInterface;
+use App\Repositories\Contracts\PromoRepositoryInterface;
 
 /**
  * Satu-satunya tempat yang menentukan apakah produk bisa dijual di suatu
@@ -19,7 +20,10 @@ use App\Repositories\Contracts\ProductRepositoryInterface;
  */
 class ProductLookupService
 {
-    public function __construct(private readonly ProductRepositoryInterface $products) {}
+    public function __construct(
+        private readonly ProductRepositoryInterface $products,
+        private readonly PromoRepositoryInterface $promos,
+    ) {}
 
     public function byBarcode(string $barcode, int $outletId): SellableProduct
     {
@@ -48,12 +52,16 @@ class ProductLookupService
             throw new PriceNotSetException;
         }
 
+        $promo = $this->promos->findRunning($product->id, $outletId);
+
         return new SellableProduct(
             $product,
             $outletId,
             (int) $price,
             (int) $product->getAttribute('stock'),
             $barcode,
+            $promo,
+            $promo?->discountFor((int) $price) ?? 0,
         );
     }
 }

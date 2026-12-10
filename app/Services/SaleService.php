@@ -120,8 +120,9 @@ class SaleService
         }
 
         $lines = $this->priceLines($this->mergeLines($items), $outlet->id);
-        $subtotal = array_sum(array_column($lines, 'line_total'));
-        $grandTotal = $subtotal;
+        $discountTotal = array_sum(array_column($lines, 'discount_amount'));
+        $grandTotal = array_sum(array_column($lines, 'line_total'));
+        $subtotal = $grandTotal + $discountTotal;
 
         $paidTotal = array_sum(array_map(fn (PaymentInput $p): int => $p->amount, $payments));
         $cashTotal = array_sum(array_map(
@@ -152,7 +153,7 @@ class SaleService
             'cashier_id' => $cashier->id,
             'business_date' => $businessDate->toDateString(),
             'subtotal' => $subtotal,
-            'discount_total' => 0,
+            'discount_total' => $discountTotal,
             'grand_total' => $grandTotal,
             'paid_total' => $paidTotal,
             'change_amount' => $change,
@@ -221,15 +222,17 @@ class SaleService
                     ? $line['barcode']
                     : null;
 
+            $discount = $sellable->discount * $line['qty'];
+
             $lines[$productId] = [
                 'product_id' => $productId,
                 'product_name' => $sellable->product->name,
                 'barcode' => $barcode,
                 'qty' => $line['qty'],
                 'unit_price' => $sellable->price,
-                'discount_amount' => 0,
-                'promo_id' => null,
-                'line_total' => $sellable->price * $line['qty'],
+                'discount_amount' => $discount,
+                'promo_id' => $discount > 0 ? $sellable->promo?->id : null,
+                'line_total' => $sellable->price * $line['qty'] - $discount,
             ];
         }
 

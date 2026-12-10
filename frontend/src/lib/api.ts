@@ -51,7 +51,33 @@ export interface LookupResult {
   barcode: string | null;
   outlet_id: number;
   price: number;
-  promo: null;
+  /** null kalau tidak ada diskon. discount_amount dan final_price per unit. */
+  promo: { id: number; type: PromoType; value: number; discount_amount: number; final_price: number } | null;
+}
+
+export type PromoType = "percent" | "nominal";
+export type PromoStatus = "running" | "upcoming" | "ended" | "inactive";
+
+export interface Promo {
+  id: number;
+  product: { id: number; sku: string; name: string };
+  /** null = semua gerai. */
+  outlet: { id: number; code: string; name: string } | null;
+  type: PromoType;
+  value: number;
+  starts_at: string;
+  ends_at: string;
+  is_active: boolean;
+  status: PromoStatus;
+}
+
+export interface PromoBody {
+  product_id: number;
+  outlet_id: number | null;
+  type: PromoType;
+  value: number;
+  starts_at: string;
+  ends_at: string;
 }
 
 export interface ProductListItem {
@@ -394,6 +420,11 @@ export const api = {
   products: (query: ProductQuery) => request<Product[]>("GET", "/products", { query: { ...query } }),
   product: (id: number) => request<Product>("GET", `/products/${id}`),
   categories: () => request<Category[]>("GET", "/categories"),
+  promos: (query: { search?: string; status?: PromoStatus | ""; page?: number }) =>
+    request<Promo[]>("GET", "/promos", { query }),
+  createPromo: (body: PromoBody) => request<Promo>("POST", "/promos", { body }),
+  updatePromo: (id: number, body: Partial<Omit<PromoBody, "product_id" | "outlet_id"> & { is_active: boolean }>) =>
+    request<Promo>("PATCH", `/promos/${id}`, { body }),
   createCategory: (body: { name: string; parent_id: number | null }) => request<Category>("POST", "/categories", { body }),
   updateCategory: (id: number, body: { name: string; parent_id: number | null }) =>
     request<Category>("PATCH", `/categories/${id}`, { body }),

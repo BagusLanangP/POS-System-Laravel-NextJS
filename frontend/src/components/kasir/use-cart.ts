@@ -10,6 +10,8 @@ export interface CartItem {
   unit: string;
   barcode: string | null;
   price: number;
+  /** Potongan promo per unit. Kosong pada keranjang tertunda yang disimpan versi lama. */
+  discount?: number;
   qty: number;
 }
 
@@ -54,7 +56,12 @@ function reducer(state: CartState, action: Action): CartState {
           selectedId: product.product_id,
           items: state.items.map((item) =>
             item.productId === product.product_id
-              ? { ...item, qty: Math.min(item.qty + qty, MAX_QTY), price: product.price }
+              ? {
+                  ...item,
+                  qty: Math.min(item.qty + qty, MAX_QTY),
+                  price: product.price,
+                  discount: product.promo?.discount_amount ?? 0,
+                }
               : item,
           ),
         };
@@ -70,6 +77,7 @@ function reducer(state: CartState, action: Action): CartState {
             unit: product.unit,
             barcode: product.barcode,
             price: product.price,
+            discount: product.promo?.discount_amount ?? 0,
             qty: Math.min(qty, MAX_QTY),
           },
         ],
@@ -128,8 +136,8 @@ export function useCart(initialItems: CartItem[] = []) {
 
   const totals = useMemo(() => {
     const subtotal = state.items.reduce((sum, item) => sum + item.price * item.qty, 0);
-    // Diskon promo baru dihitung di Fase 4 (PricingService); sampai itu selalu 0.
-    const discount = 0;
+    // Hanya untuk tampilan; total resmi dihitung server saat bayar.
+    const discount = state.items.reduce((sum, item) => sum + (item.discount ?? 0) * item.qty, 0);
     const total = subtotal - discount;
     return {
       itemCount: state.items.reduce((sum, item) => sum + item.qty, 0),
