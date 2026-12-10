@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2Icon, PlusIcon } from "lucide-react";
 import { UserSheet } from "@/components/pengguna/user-sheet";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -23,6 +24,9 @@ export default function PenggunaPage() {
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
         <h1 className="font-semibold">Pengguna</h1>
+        <div className="ml-auto">
+          <ThemeToggle />
+        </div>
       </header>
       {user?.role === "admin" ? (
         <UserScreen />

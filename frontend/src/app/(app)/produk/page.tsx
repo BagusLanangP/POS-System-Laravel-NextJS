@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import { ProductSheet } from "@/components/produk/product-sheet";
 import { ProductTable } from "@/components/produk/product-table";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -27,6 +28,9 @@ export default function ProdukPage() {
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
         <h1 className="font-semibold">Produk</h1>
+        <div className="ml-auto">
+          <ThemeToggle />
+        </div>
       </header>
       {user?.role === "admin" ? (
         <ProductScreen />

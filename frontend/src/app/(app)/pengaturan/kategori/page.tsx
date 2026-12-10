@@ -5,6 +5,7 @@ import { Loader2Icon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { CategorySheet } from "@/components/kategori/category-sheet";
 import { toTree } from "@/components/kategori/category-tree";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -22,6 +23,9 @@ export default function KategoriPage() {
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
         <h1 className="font-semibold">Kategori produk</h1>
+        <div className="ml-auto">
+          <ThemeToggle />
+        </div>
       </header>
       {user?.role === "admin" ? (
         <CategoryScreen />

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { CashierTable } from "@/components/laporan/cashier-table";
 import { ReportSummary } from "@/components/laporan/report-summary";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -22,6 +23,9 @@ export default function LaporanPage() {
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
         <h1 className="font-semibold">Laporan harian</h1>
+        <div className="ml-auto">
+          <ThemeToggle />
+        </div>
       </header>
       {user && user.role !== "cashier" ? (
         <ReportScreen isAdmin={user.role === "admin"} />
