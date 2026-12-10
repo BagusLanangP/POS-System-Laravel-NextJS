@@ -21,7 +21,7 @@ class ReportRepository implements ReportRepositoryInterface
         // tidak terhitung dua kali. Semuanya satu query, jadi angka total dan
         // angka per metode berasal dari data yang sama persis.
         $payments = SalePayment::query()
-            ->whereIn('sale_id', Sale::query()->select('id')->where('outlet_id', $outletId)->whereDate('business_date', $date))
+            ->whereIn('sale_id', Sale::query()->select('id')->where('outlet_id', $outletId)->where('business_date', $date))
             ->groupBy('sale_id')
             ->select('sale_id')
             ->selectRaw('SUM(amount) FILTER (WHERE method = ?) AS cash', [PaymentMethod::Cash->value])
@@ -34,7 +34,7 @@ class ReportRepository implements ReportRepositoryInterface
         return DB::table('sales')
             ->leftJoinSub($payments, 'p', 'p.sale_id', '=', 'sales.id')
             ->where('sales.outlet_id', $outletId)
-            ->whereDate('sales.business_date', $date)
+            ->where('sales.business_date', $date)
             ->groupBy('sales.cashier_id')
             ->selectRaw("sales.cashier_id,
                 COUNT(*) {$completed} AS sales_count,
