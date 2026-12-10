@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { formatRupiah } from "@/lib/format";
 import { ApiError, UNITS, api, type Category, type Outlet, type Product, type Unit, type UpdateProductBody } from "@/lib/api";
 
 interface ProductSheetProps {
@@ -108,6 +109,28 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
       cancelled = true;
     };
   }, [open, currentId]);
+
+  // Harga pokok rata-rata di gerai ini, supaya harga jual bisa ditentukan dengan melihat modalnya.
+  // `value` null = belum ada harga pokok. Hasil untuk produk lain diabaikan lewat `id`.
+  const [cost, setCost] = useState<{ id: number; value: number | null } | null>(null);
+  const currentSku = current?.sku;
+  const outletId = outlet?.id;
+  useEffect(() => {
+    if (!open || currentId === undefined || currentSku === undefined || outletId === undefined) return;
+    let cancelled = false;
+    api
+      .stock(outletId, { search: currentSku, per_page: 20 })
+      .then(({ data }) => {
+        if (cancelled) return;
+        const row = data.find((item) => item.product_id === currentId);
+        setCost({ id: currentId, value: row?.avg_cost && row.avg_cost > 0 ? row.avg_cost : null });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, currentId, currentSku, outletId]);
+  const knownCost = editing && cost?.id === currentId ? cost : null;
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -361,6 +384,7 @@ export function ProductSheet({ open, onOpenChange, product, categories, outlet, 
                 <p className="text-xs text-muted-foreground">
                   {editing ? "Kosongkan untuk membiarkan harga tetap." : "Opsional. Tanpa harga, produk belum bisa dijual."}
                 </p>
+                {knownCost && <CostHint cost={knownCost.value} price={form.price} />}
               </Field>
             )}
 
@@ -417,6 +441,37 @@ function Field({
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+/** Harga pokok rata-rata dan laba per satuan, ditampilkan di bawah kolom harga jual. */
+function CostHint({ cost, price }: { cost: number | null; price: number }) {
+  if (cost === null) {
+    return (
+      <p className="rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
+        Harga pokok belum ada. Isi lewat menu Stok (stok awal) atau Barang masuk.
+      </p>
+    );
+  }
+  const profit = price - cost;
+  const percent = price > 0 ? Math.abs(Math.round((profit / price) * 100)) : 0;
+  return (
+    <div className="space-y-0.5 rounded-md bg-muted px-2.5 py-1.5 text-xs">
+      <div className="flex justify-between">
+        <span className="text-muted-foreground">Harga pokok rata-rata</span>
+        <span className="font-medium tabular-nums">{formatRupiah(cost)}</span>
+      </div>
+      {price > 0 && (
+        <div className={`flex justify-between ${profit <= 0 ? "text-destructive" : ""}`}>
+          <span className={profit <= 0 ? "" : "text-muted-foreground"}>
+            {profit <= 0 ? "Rugi per satuan" : "Laba per satuan"}
+          </span>
+          <span className="font-medium tabular-nums">
+            {formatRupiah(Math.abs(profit))} ({percent}%)
+          </span>
+        </div>
+      )}
     </div>
   );
 }

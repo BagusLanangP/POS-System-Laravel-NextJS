@@ -4,12 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3Icon,
-  BoxesIcon,
+  ChevronDownIcon,
   ChevronsUpDownIcon,
+  HistoryIcon,
   LogOutIcon,
   PackageIcon,
+  SettingsIcon,
   ShoppingCartIcon,
 } from "lucide-react";
+import { useState } from "react";
 import { Logo } from "@/components/logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -32,18 +35,84 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import type { Role } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { roleLabel } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
+import { canManageStock } from "@/lib/permissions";
 
-const navItems = [
-  { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true as const },
-  { title: "Produk", href: "/produk", icon: PackageIcon, ready: "admin" as const },
-  { title: "Stok", href: "/stok", icon: BoxesIcon, ready: false },
-  { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: "supervising" as const },
+interface NavEntry {
+  title: string;
+  href: string;
+  icon: React.ComponentType;
+  /** false = belum dibuat: tampil nonaktif dengan tanda "Segera". */
+  ready: boolean;
+  /** Hanya tampil untuk peran ini; kosong = semua peran. */
+  roles?: Role[];
+}
+
+const kasirItem: NavEntry = { title: "Kasir", href: "/kasir", icon: ShoppingCartIcon, ready: true };
+
+const otherItems: NavEntry[] = [
+  // BP-11: laporan bukan untuk kasir.
+  { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: true, roles: ["admin", "store_head", "supervisor"] },
+  // Khusus admin (BP-12: audit log hanya dibaca admin). Halamannya menyusul.
+  { title: "Log aktivitas", href: "/log-aktivitas", icon: HistoryIcon, ready: false, roles: ["admin"] },
 ];
+
+interface NavChild {
+  title: string;
+  href: string;
+  /** Peran yang boleh melihat item ini. */
+  visible: (role: Role | undefined) => boolean;
+  /** false = halaman belum dibuat: tampil nonaktif dengan tanda "Segera". Bawaan true. */
+  ready?: boolean;
+}
+
+interface NavGroupSpec {
+  id: string;
+  title: string;
+  icon: React.ComponentType;
+  /** Grup dianggap aktif (dan terbuka otomatis) saat alamat halaman berawalan ini. */
+  basePath: string;
+  children: NavChild[];
+}
+
+const isAdmin = (role: Role | undefined) => role === "admin";
+
+const produkGroup: NavGroupSpec = {
+  id: "produk",
+  title: "Produk",
+  icon: PackageIcon,
+  basePath: "/produk",
+  children: [
+    { title: "Daftar produk", href: "/produk", visible: isAdmin },
+    { title: "Stok", href: "/produk/stok", visible: () => true },
+    { title: "Barang masuk", href: "/produk/barang-masuk", visible: canManageStock },
+    { title: "Stok opname", href: "/produk/opname", visible: canManageStock },
+  ],
+};
+
+/** Pengaturan khusus admin. Yang belum dibuat ditandai ready: false. */
+const pengaturanGroup: NavGroupSpec = {
+  id: "pengaturan",
+  title: "Pengaturan",
+  icon: SettingsIcon,
+  basePath: "/pengaturan",
+  children: [
+    { title: "Pengguna", href: "/pengaturan/pengguna", visible: isAdmin },
+    { title: "Peran", href: "/pengaturan/peran", visible: isAdmin, ready: false },
+    { title: "Hak akses", href: "/pengaturan/hak-akses", visible: isAdmin, ready: false },
+    { title: "Gerai", href: "/pengaturan/gerai", visible: isAdmin, ready: false },
+    { title: "Kategori produk", href: "/pengaturan/kategori", visible: isAdmin, ready: false },
+    { title: "Struk & printer", href: "/pengaturan/struk", visible: isAdmin, ready: false },
+  ],
+};
 
 function initials(name: string): string {
   return name
@@ -53,11 +122,80 @@ function initials(name: string): string {
     .join("");
 }
 
+function NavItem({ item, pathname }: { item: NavEntry; pathname: string }) {
+  return (
+    <SidebarMenuItem>
+      {item.ready ? (
+        <SidebarMenuButton tooltip={item.title} isActive={pathname.startsWith(item.href)} render={<Link href={item.href} />}>
+          <item.icon />
+          <span>{item.title}</span>
+        </SidebarMenuButton>
+      ) : (
+        <>
+          <SidebarMenuButton tooltip={`${item.title} (segera)`} disabled>
+            <item.icon />
+            <span>{item.title}</span>
+          </SidebarMenuButton>
+          <SidebarMenuBadge>Segera</SidebarMenuBadge>
+        </>
+      )}
+    </SidebarMenuItem>
+  );
+}
+
+function NavGroup({ group, pathname, role }: { group: NavGroupSpec; pathname: string; role: Role | undefined }) {
+  const inGroup = pathname === group.basePath || pathname.startsWith(`${group.basePath}/`);
+  // Terbuka otomatis saat pengguna masuk ke salah satu halamannya; tetap bisa dibuka/ditutup manual.
+  const [open, setOpen] = useState(inGroup);
+  const [wasInGroup, setWasInGroup] = useState(inGroup);
+  if (inGroup !== wasInGroup) {
+    setWasInGroup(inGroup);
+    if (inGroup) setOpen(true);
+  }
+
+  const children = group.children.filter((child) => child.visible(role));
+  if (children.length === 0) return null;
+
+  const submenuId = `submenu-${group.id}`;
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        tooltip={group.title}
+        isActive={inGroup}
+        aria-expanded={open}
+        aria-controls={submenuId}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <group.icon />
+        <span>{group.title}</span>
+        <ChevronDownIcon className={`ml-auto transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </SidebarMenuButton>
+      {open && (
+        <SidebarMenuSub id={submenuId}>
+          {children.map((child) => (
+            <SidebarMenuSubItem key={child.href}>
+              {child.ready === false ? (
+                <SidebarMenuSubButton aria-disabled render={<span />}>
+                  <span>{child.title}</span>
+                  <span className="ml-auto text-[10px] text-muted-foreground">Segera</span>
+                </SidebarMenuSubButton>
+              ) : (
+                <SidebarMenuSubButton isActive={pathname === child.href} render={<Link href={child.href} />}>
+                  <span>{child.title}</span>
+                </SidebarMenuSubButton>
+              )}
+            </SidebarMenuSubItem>
+          ))}
+        </SidebarMenuSub>
+      )}
+    </SidebarMenuItem>
+  );
+}
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const { outlet } = useOutlet();
-
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -80,33 +218,14 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>Menu</SidebarGroupLabel>
           <SidebarMenu>
-            {navItems
-              // Laporan memang bukan untuk kasir, jadi disembunyikan (bukan ditandai "Segera").
-              .filter((item) => !(item.ready === "supervising" && user?.role === "cashier"))
+            <NavItem item={kasirItem} pathname={pathname} />
+            <NavGroup group={produkGroup} pathname={pathname} role={user?.role} />
+            {otherItems
+              .filter((item) => !item.roles || (user && item.roles.includes(user.role)))
               .map((item) => (
-              <SidebarMenuItem key={item.href}>
-                {item.ready === true ||
-                (item.ready === "admin" && user?.role === "admin") ||
-                (item.ready === "supervising" && user && user.role !== "cashier") ? (
-                  <SidebarMenuButton
-                    tooltip={item.title}
-                    isActive={pathname.startsWith(item.href)}
-                    render={<Link href={item.href} />}
-                  >
-                    <item.icon />
-                    <span>{item.title}</span>
-                  </SidebarMenuButton>
-                ) : (
-                  <>
-                    <SidebarMenuButton tooltip={`${item.title} (segera)`} disabled>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                    <SidebarMenuBadge>Segera</SidebarMenuBadge>
-                  </>
-                )}
-              </SidebarMenuItem>
-            ))}
+                <NavItem key={item.href} item={item} pathname={pathname} />
+              ))}
+            <NavGroup group={pengaturanGroup} pathname={pathname} role={user?.role} />
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
