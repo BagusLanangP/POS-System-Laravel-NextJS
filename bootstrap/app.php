@@ -22,6 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
             ? null
             : route('login'));
 
+        // Di produksi aplikasi berada di belakang proxy (Railway), jadi skema HTTPS
+        // dan IP klien dibaca dari header X-Forwarded-*.
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'outlet.access' => EnsureOutletAccess::class,
         ]);

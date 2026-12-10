@@ -41,6 +41,53 @@ export interface ProductListItem {
   price?: number | null;
 }
 
+export type Unit = "pcs" | "box" | "pack" | "kg";
+export const UNITS: Unit[] = ["pcs", "box", "pack", "kg"];
+
+export interface Category {
+  id: number;
+  name: string;
+  parent_id: number | null;
+}
+
+export interface ProductBarcode {
+  id: number;
+  product_id: number;
+  barcode: string;
+  is_primary: boolean;
+}
+
+export interface Product {
+  id: number;
+  sku: string;
+  name: string;
+  unit: Unit;
+  is_active: boolean;
+  category: Category | null;
+  barcodes: ProductBarcode[];
+  /** Harga di gerai yang diminta lewat outlet_id (null = belum ada harga). */
+  price?: number | null;
+}
+
+export interface ProductQuery {
+  search?: string;
+  category_id?: number;
+  is_active?: 0 | 1;
+  outlet_id?: number;
+  page?: number;
+  per_page?: number;
+}
+
+export interface CreateProductBody {
+  sku: string;
+  name: string;
+  category_id: number;
+  unit: Unit;
+  barcodes: { barcode: string; is_primary: boolean }[];
+}
+
+export type UpdateProductBody = Partial<{ name: string; category_id: number; unit: Unit; is_active: boolean }>;
+
 export interface Shift {
   id: number;
   outlet_id: number;
@@ -225,4 +272,15 @@ export const api = {
     request<ProductListItem[]>("GET", "/products", {
       query: { search, is_active: 1, per_page: 20, outlet_id: outletId },
     }),
+  products: (query: ProductQuery) => request<Product[]>("GET", "/products", { query: { ...query } }),
+  product: (id: number) => request<Product>("GET", `/products/${id}`),
+  categories: () => request<Category[]>("GET", "/categories"),
+  createProduct: (body: CreateProductBody) => request<Product>("POST", "/products", { body }),
+  updateProduct: (id: number, body: UpdateProductBody) => request<Product>("PATCH", `/products/${id}`, { body }),
+  addBarcode: (productId: number, barcode: string, isPrimary: boolean) =>
+    request<ProductBarcode>("POST", `/products/${productId}/barcodes`, { body: { barcode, is_primary: isPrimary } }),
+  makePrimaryBarcode: (id: number) => request<ProductBarcode>("PATCH", `/barcodes/${id}`, { body: { is_primary: true } }),
+  deleteBarcode: (id: number) => request<null>("DELETE", `/barcodes/${id}`),
+  setPrice: (outletId: number, productId: number, price: number) =>
+    request<unknown>("PUT", `/outlets/${outletId}/prices`, { body: { prices: [{ product_id: productId, price }] } }),
 };
