@@ -58,6 +58,11 @@ Menu Stok dan Laporan masih "segera".
   (`pos.pendingCheckout.<userId>`, per kasir). Setelah refresh, layar menampilkan **Kirim ulang** dengan
   `client_uuid` yang sama, jadi transaksi tidak tercatat dua kali.
 
+- **Void (batalkan transaksi):** dari **Menu → Transaksi shift ini**, tekan **Batalkan** pada
+  transaksi, isi alasan, lalu supervisor/kepala toko mengetik username dan PIN-nya. Stok kembali,
+  uang tunai keluar dari hitungan laci, dan struk bertanda **DIBATALKAN** dicetak. Hanya transaksi
+  di shift yang masih terbuka. 5 kali PIN salah mengunci PIN supervisor itu 15 menit.
+
 ## Printer struk
 
 Struk dicetak dari browser setelah pembayaran (dan bisa dicetak ulang dari

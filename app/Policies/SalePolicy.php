@@ -31,4 +31,12 @@ class SalePolicy
 
         return $user->canAccessOutlet($sale->outlet_id);
     }
+
+    /**
+     * Hanya kasir yang membuat transaksi yang boleh mengajukan void (doc.md 5.2).
+     */
+    public function void(User $user, Sale $sale): bool
+    {
+        return $user->role === Role::Cashier && $sale->cashier_id === $user->id;
+    }
 }

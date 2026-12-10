@@ -44,6 +44,7 @@ class Sale extends Model
             'grand_total' => 'integer',
             'paid_total' => 'integer',
             'change_amount' => 'integer',
+            'voided_at' => 'datetime',
         ];
     }
 
@@ -85,5 +86,25 @@ class Sale extends Model
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_id');
+    }
+
+    /**
+     * Kasir yang mengajukan void.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function voidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    /**
+     * Supervisor/kepala toko yang menyetujui void.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function voidApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'void_approved_by');
     }
 }

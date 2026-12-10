@@ -41,5 +41,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', fn (Request $request): Limit => Limit::perMinute(5)->by(
             Str::lower((string) $request->input('username')).'|'.$request->ip()
         ));
+
+        // Void: 10 request per menit per user (lockout PIN diatur VoidService).
+        RateLimiter::for('void', fn (Request $request): Limit => Limit::perMinute(10)->by(
+            (string) ($request->user()?->id ?? $request->ip())
+        ));
     }
 }

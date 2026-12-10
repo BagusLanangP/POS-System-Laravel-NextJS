@@ -68,6 +68,9 @@ export function Receipt({ sale, reprint, paperWidth }: { sale: Sale; reprint: bo
       {rule}
       <Row left="No" right={sale.receipt_no} />
       {reprint && <div style={{ textAlign: "center", fontWeight: 700 }}>CETAK ULANG</div>}
+      {sale.void && (
+        <div style={{ textAlign: "center", fontWeight: 700, fontSize: "1.15em", margin: "2px 0" }}>*** DIBATALKAN ***</div>
+      )}
       <Row left="Tgl" right={formatReceiptTime(sale.created_at, outlet.timezone)} />
       <Row left="Kasir" right={sale.cashier.name} />
       {rule}
@@ -92,6 +95,14 @@ export function Receipt({ sale, reprint, paperWidth }: { sale: Sale; reprint: bo
         </div>
       ))}
       <Row left="Kembali" right={number.format(sale.change_amount)} />
+      {sale.void && (
+        <>
+          {rule}
+          <div>Dibatalkan {formatReceiptTime(sale.void.voided_at, outlet.timezone)}</div>
+          <div>Alasan: {sale.void.reason}</div>
+          <div>Disetujui: {sale.void.approved_by.name}</div>
+        </>
+      )}
       {rule}
       <div style={{ textAlign: "center" }}>Terima kasih</div>
     </div>

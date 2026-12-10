@@ -100,3 +100,26 @@ it('forbids viewing the summary of another cashier shift', function () {
     actingAsRole(Role::Supervisor, Outlet::factory()->create());
     $this->getJson("/api/v1/shifts/{$other->id}/summary")->assertForbidden();
 });
+
+it('counts voided sales separately in the shift summary', function () {
+    $shift = Shift::factory()->create(['outlet_id' => $this->outlet->id, 'cashier_id' => $this->cashier->id]);
+    $teh = Product::factory()->create();
+    OutletPrice::factory()->create(['outlet_id' => $this->outlet->id, 'product_id' => $teh->id, 'price' => 4000]);
+    $sell = fn (int $amount) => app(SaleService::class)->create(
+        $this->cashier, (string) Str::uuid(), [new SaleItemInput($teh->id, 1)], [new PaymentInput(PaymentMethod::Cash, $amount)],
+    )->sale;
+    $sell(5000);
+    $voided = $sell(10000);
+    User::factory()->role(Role::Supervisor, $this->outlet)->withPin('123456')->create(['username' => 'spv']);
+
+    $this->postJson("/api/v1/sales/{$voided->id}/void", [
+        'reason' => 'Batal beli', 'supervisor_username' => 'spv', 'supervisor_pin' => '123456',
+    ])->assertOk();
+
+    $this->getJson("/api/v1/shifts/{$shift->id}/summary")
+        ->assertOk()
+        ->assertJsonPath('data.sales_count', 1)
+        ->assertJsonPath('data.void_count', 1)
+        ->assertJsonPath('data.totals_by_method.cash', 5000)
+        ->assertJsonPath('data.change_out', 1000);
+});
