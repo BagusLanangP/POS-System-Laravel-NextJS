@@ -18,6 +18,8 @@ use Illuminate\Validation\ValidationException;
  * - Admin tidak punya gerai. Role lain wajib punya gerai.
  * - Kepala toko dan supervisor wajib punya PIN (untuk menyetujui void).
  *   Role lain tidak boleh punya PIN.
+ * - Kode kasir + PIN login cepat hanya untuk kasir, selalu berpasangan, dan
+ *   terpisah dari PIN void. Berganti role dari kasir mencabutnya.
  * - Admin tidak bisa menonaktifkan atau menurunkan role dirinya sendiri.
  * - User yang dinonaktifkan langsung kehilangan semua token-nya.
  * - Pembuatan dan perubahan user dicatat di audit log (BP-02, BP-12).
@@ -27,7 +29,7 @@ class UserService
     /**
      * Field yang perubahannya dicatat di audit log user.updated.
      */
-    private const AUDITED_FIELDS = ['name', 'username', 'role', 'outlet_id', 'is_active'];
+    private const AUDITED_FIELDS = ['name', 'username', 'login_code', 'role', 'outlet_id', 'is_active'];
 
     public function __construct(
         private readonly UserRepositoryInterface $users,
@@ -42,22 +44,28 @@ class UserService
     public function create(CreateUserData $data): User
     {
         $this->assertOutletMatchesRole($data->role, $data->outletId);
+        $this->assertLoginPinAllowedForRole($data->role, $data->loginCode, $data->loginPin);
         $this->assertPinMatchesRole($data->role, $data->pin, hasExistingPin: false);
+        if ($data->role->canLoginWithPin()) {
+            $this->assertLoginCredentialsComplete($data->loginCode, $data->loginPin, hasExistingPin: false);
+        }
 
         return DB::transaction(function () use ($data): User {
             /** @var User $user */
             $user = $this->users->create([
                 'name' => $data->name,
                 'username' => $data->username,
+                'login_code' => $data->loginCode,
                 'password' => $data->password,
                 'role' => $data->role,
                 'outlet_id' => $data->outletId,
                 'is_active' => $data->isActive,
             ]);
 
-            if ($data->pin !== null) {
-                $user->forceFill(['pin_hash' => Hash::make($data->pin)])->save();
-            }
+            $user->forceFill(array_filter([
+                'pin_hash' => $data->pin !== null ? Hash::make($data->pin) : null,
+                'login_pin_hash' => $data->loginPin !== null ? Hash::make($data->loginPin) : null,
+            ]))->save();
 
             $this->audit->record('user.created', $user, $this->auditedValues($user));
 
@@ -81,13 +89,24 @@ class UserService
         };
 
         $this->assertOutletMatchesRole($role, $outletId);
+        $this->assertLoginPinAllowedForRole($role, $data->loginCode, $data->loginPin);
         $this->assertPinMatchesRole(
             $role,
             $data->has('pin') ? $data->pin : null,
             hasExistingPin: $user->pin_hash !== null,
         );
 
-        $attributes = ['role' => $role, 'outlet_id' => $outletId];
+        // Kode kasir setelah update. Role non-kasir tidak punya kode, jadi yang lama dicabut.
+        $loginCode = match (true) {
+            ! $role->canLoginWithPin() => null,
+            $data->has('login_code') => $data->loginCode,
+            default => $user->login_code,
+        };
+        if ($role->canLoginWithPin()) {
+            $this->assertLoginCredentialsComplete($loginCode, $data->loginPin, $user->login_pin_hash !== null);
+        }
+
+        $attributes = ['role' => $role, 'outlet_id' => $outletId, 'login_code' => $loginCode];
         foreach (['name', 'username', 'password'] as $field) {
             if ($data->has($field) && $data->{$field} !== null) {
                 $attributes[$field] = $data->{$field};
@@ -100,6 +119,7 @@ class UserService
         return DB::transaction(function () use ($user, $data, $role, $attributes): User {
             $wasActive = $user->is_active;
             $pinReset = false;
+            $loginPinReset = false;
 
             $user->fill($attributes);
 
@@ -110,11 +130,22 @@ class UserService
                 $pinReset = true;
             }
 
+            if ($attributes['login_code'] === null) {
+                $user->login_pin_hash = null;
+            } elseif ($data->loginPin !== null) {
+                $user->login_pin_hash = Hash::make($data->loginPin);
+                $loginPinReset = true;
+            }
+
             $this->recordUpdate($user);
             $user->save();
 
             if ($pinReset) {
                 $this->audit->record('user.pin_reset', $user);
+            }
+
+            if ($loginPinReset) {
+                $this->audit->record('user.login_pin_reset', $user);
             }
 
             if ($wasActive && ! $user->is_active) {
@@ -151,6 +182,38 @@ class UserService
         if ($pin === null && ! $hasExistingPin && $role->canApproveVoid()) {
             throw ValidationException::withMessages([
                 'pin' => 'PIN wajib diisi untuk kepala toko dan supervisor.',
+            ]);
+        }
+    }
+
+    /**
+     * Kode dan PIN login hanya boleh dikirim untuk kasir. Nilai lama pada role
+     * lain dicabut diam-diam oleh update(), sama seperti PIN void.
+     */
+    private function assertLoginPinAllowedForRole(Role $role, ?string $code, ?string $pin): void
+    {
+        if (! $role->canLoginWithPin() && ($code !== null || $pin !== null)) {
+            throw ValidationException::withMessages([
+                'login_code' => 'Kode kasir dan PIN login hanya untuk kasir.',
+            ]);
+        }
+    }
+
+    /**
+     * Kode dan PIN login selalu berpasangan: tidak ada PIN tanpa kode,
+     * dan kode baru butuh PIN (baru atau yang sudah ada).
+     */
+    private function assertLoginCredentialsComplete(?string $code, ?string $newPin, bool $hasExistingPin): void
+    {
+        if ($code === null && $newPin !== null) {
+            throw ValidationException::withMessages([
+                'login_code' => 'Kode kasir wajib diisi bersama PIN login.',
+            ]);
+        }
+
+        if ($code !== null && $newPin === null && ! $hasExistingPin) {
+            throw ValidationException::withMessages([
+                'login_pin' => 'PIN login wajib diisi bersama kode kasir.',
             ]);
         }
     }

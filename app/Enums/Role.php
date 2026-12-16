@@ -26,6 +26,14 @@ enum Role: string
     }
 
     /**
+     * Role yang boleh masuk dengan kode kasir + PIN (login cepat di PC kasir).
+     */
+    public function canLoginWithPin(): bool
+    {
+        return $this === self::Cashier;
+    }
+
+    /**
      * @return list<string>
      */
     public static function values(): array

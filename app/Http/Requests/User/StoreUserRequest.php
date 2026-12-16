@@ -31,6 +31,8 @@ class StoreUserRequest extends FormRequest
             'role' => ['required', Rule::enum(Role::class)],
             'outlet_id' => ['nullable', 'integer', 'exists:outlets,id'],
             'pin' => ['nullable', 'string', 'digits_between:4,6'],
+            'login_code' => ['nullable', 'string', 'regex:/^\d{3,8}$/', 'unique:users,login_code'],
+            'login_pin' => ['nullable', 'string', 'digits:6'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }
@@ -44,6 +46,8 @@ class StoreUserRequest extends FormRequest
             role: $this->enum('role', Role::class),
             outletId: $this->filled('outlet_id') ? $this->integer('outlet_id') : null,
             pin: $this->filled('pin') ? $this->string('pin')->toString() : null,
+            loginCode: $this->filled('login_code') ? $this->string('login_code')->toString() : null,
+            loginPin: $this->filled('login_pin') ? $this->string('login_pin')->toString() : null,
             isActive: $this->boolean('is_active', true),
         );
     }

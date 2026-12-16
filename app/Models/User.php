@@ -16,13 +16,14 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
-     * pin_hash sengaja tidak mass assignable. Diisi lewat UserService.
+     * pin_hash dan login_pin_hash sengaja tidak mass assignable. Diisi lewat UserService.
      *
      * @var list<string>
      */
     protected $fillable = [
         'name',
         'username',
+        'login_code',
         'password',
         'role',
         'outlet_id',
@@ -35,6 +36,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'pin_hash',
+        'login_pin_hash',
         'remember_token',
     ];
 

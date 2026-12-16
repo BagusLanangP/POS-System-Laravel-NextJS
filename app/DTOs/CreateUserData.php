@@ -13,6 +13,8 @@ final readonly class CreateUserData
         public Role $role,
         public ?int $outletId = null,
         public ?string $pin = null,
+        public ?string $loginCode = null,
+        public ?string $loginPin = null,
         public bool $isActive = true,
     ) {}
 }

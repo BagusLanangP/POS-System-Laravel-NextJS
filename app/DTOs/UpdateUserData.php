@@ -21,6 +21,8 @@ final readonly class UpdateUserData
         public ?Role $role = null,
         public ?int $outletId = null,
         public ?string $pin = null,
+        public ?string $loginCode = null,
+        public ?string $loginPin = null,
         public ?bool $isActive = null,
     ) {}
 

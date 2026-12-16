@@ -9,6 +9,8 @@ interface UserRepositoryInterface extends RepositoryInterface
 {
     public function findByUsername(string $username): ?User;
 
+    public function findByLoginCode(string $loginCode): ?User;
+
     public function paginate(int $perPage, ?int $outletId = null): LengthAwarePaginator;
 
     public function revokeTokens(User $user): void;

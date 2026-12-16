@@ -42,6 +42,12 @@ class AppServiceProvider extends ServiceProvider
             Str::lower((string) $request->input('username')).'|'.$request->ip()
         ));
 
+        // Login PIN: batas kasar per kode + IP. Penguncian akun setelah 5 PIN salah
+        // diatur AuthService (per kode, lintas IP).
+        RateLimiter::for('login-pin', fn (Request $request): Limit => Limit::perMinute(10)->by(
+            Str::lower((string) $request->input('login_code')).'|'.$request->ip()
+        ));
+
         // Void: 10 request per menit per user (lockout PIN diatur VoidService).
         RateLimiter::for('void', fn (Request $request): Limit => Limit::perMinute(10)->by(
             (string) ($request->user()?->id ?? $request->ip())
