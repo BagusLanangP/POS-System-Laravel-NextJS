@@ -47,6 +47,7 @@ final class AuditActions
             'user.created' => ['label' => 'Pengguna dibuat', 'group' => 'Pengguna'],
             'user.updated' => ['label' => 'Pengguna diubah', 'group' => 'Pengguna'],
             'user.pin_reset' => ['label' => 'PIN pengguna direset', 'group' => 'Pengguna'],
+            'user.login_pin_reset' => ['label' => 'PIN login kasir direset', 'group' => 'Pengguna'],
 
             'auth.login' => ['label' => 'Login', 'group' => 'Keamanan'],
             'auth.logout' => ['label' => 'Logout', 'group' => 'Keamanan'],

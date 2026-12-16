@@ -33,6 +33,12 @@ class UpdateUserRequest extends FormRequest
             'role' => ['sometimes', 'required', Rule::enum(Role::class)],
             'outlet_id' => ['sometimes', 'nullable', 'integer', 'exists:outlets,id'],
             'pin' => ['sometimes', 'nullable', 'string', 'digits_between:4,6'],
+            // login_code null = cabut login PIN. login_pin hanya untuk mengisi atau mengganti.
+            'login_code' => [
+                'sometimes', 'nullable', 'string', 'regex:/^\d{3,8}$/',
+                Rule::unique('users', 'login_code')->ignore($this->route('user')),
+            ],
+            'login_pin' => ['sometimes', 'nullable', 'string', 'digits:6'],
             'is_active' => ['sometimes', 'required', 'boolean'],
         ];
     }
@@ -49,6 +55,8 @@ class UpdateUserRequest extends FormRequest
             role: isset($validated['role']) ? Role::from($validated['role']) : null,
             outletId: isset($validated['outlet_id']) ? (int) $validated['outlet_id'] : null,
             pin: $validated['pin'] ?? null,
+            loginCode: $validated['login_code'] ?? null,
+            loginPin: $validated['login_pin'] ?? null,
             isActive: isset($validated['is_active']) ? (bool) $validated['is_active'] : null,
         );
     }

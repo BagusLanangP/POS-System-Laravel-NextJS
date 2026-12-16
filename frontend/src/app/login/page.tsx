@@ -2,49 +2,32 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2Icon } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { PasswordLoginForm } from "@/components/login/password-login-form";
+import { PinLoginForm } from "@/components/login/pin-login-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
-const errorMessages: Record<string, string> = {
-  INVALID_CREDENTIALS: "Username atau password salah.",
-  USER_INACTIVE: "Akun ini sudah dinonaktifkan. Hubungi admin.",
-  OUTLET_INACTIVE: "Gerai akun ini sedang nonaktif. Hubungi admin.",
-  TOO_MANY_REQUESTS: "Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.",
-  NETWORK_ERROR: "Tidak bisa terhubung ke server. Periksa koneksi jaringan toko.",
-};
+type Mode = "pin" | "password";
+
+const MODES: { value: Mode; label: string; description: string }[] = [
+  { value: "pin", label: "Kasir", description: "Masukkan ID kasir dan PIN" },
+  { value: "password", label: "Username", description: "Masuk dengan username dan password" },
+];
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, status } = useAuth();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const { status } = useAuth();
+  const [mode, setMode] = useState<Mode>("pin");
 
   useEffect(() => {
     if (status === "authenticated") router.replace("/kasir");
   }, [status, router]);
 
-  async function onSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    try {
-      await login(username.trim(), password);
-      router.replace("/kasir");
-    } catch (e) {
-      const code = e instanceof ApiError ? e.code : "";
-      setError(errorMessages[code] ?? (e instanceof ApiError ? e.message : "Gagal masuk."));
-      setSubmitting(false);
-    }
-  }
+  const goToCashier = () => router.replace("/kasir");
+  const active = MODES.find((m) => m.value === mode) ?? MODES[0];
 
   return (
     <main className="relative flex flex-1 items-center justify-center bg-muted/40 p-4">
@@ -55,42 +38,29 @@ export default function LoginPage() {
         <CardHeader className="items-center text-center">
           <Logo size={64} className="mx-auto mb-2 rounded-2xl shadow-sm" />
           <CardTitle className="text-xl">POS Minimarket</CardTitle>
-          <CardDescription>Masuk untuk mulai berjualan</CardDescription>
+          <CardDescription>{active.description}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={onSubmit} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="username">Username</Label>
-              <Input
-                id="username"
-                autoFocus
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            {error && (
-              <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <Button type="submit" size="lg" disabled={submitting} className="h-10">
-              {submitting && <Loader2Icon className="animate-spin" />}
-              Masuk
-            </Button>
-          </form>
+        <CardContent className="grid gap-4">
+          <div role="tablist" aria-label="Cara masuk" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+            {MODES.map((m) => (
+              <Button
+                key={m.value}
+                type="button"
+                role="tab"
+                aria-selected={mode === m.value}
+                variant={mode === m.value ? "default" : "ghost"}
+                onClick={() => setMode(m.value)}
+              >
+                {m.label}
+              </Button>
+            ))}
+          </div>
+          {/* key: ganti cara masuk selalu mulai dari form kosong, tanpa error lama. */}
+          {mode === "pin" ? (
+            <PinLoginForm key="pin" onSuccess={goToCashier} />
+          ) : (
+            <PasswordLoginForm key="password" onSuccess={goToCashier} />
+          )}
         </CardContent>
       </Card>
     </main>

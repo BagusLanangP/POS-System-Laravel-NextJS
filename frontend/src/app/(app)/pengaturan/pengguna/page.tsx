@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Loader2Icon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
+import { DeactivateUserDialog } from "@/components/pengguna/deactivate-user-dialog";
+import { UserRowActions } from "@/components/pengguna/user-row-actions";
 import { UserSheet } from "@/components/pengguna/user-sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +58,8 @@ function UserScreen() {
   const [list, setList] = useState<ListState>({ key: "", users: [], meta: null, error: null });
   const [sheetOpen, setSheetOpen] = useState(false);
   const [selected, setSelected] = useState<User | null>(null);
+  const [deactivating, setDeactivating] = useState<User | null>(null);
+  const [activatingId, setActivatingId] = useState<number | null>(null);
 
   function openSheet(target: User | null) {
     if (target?.role === "owner" && me?.role !== "owner") {
@@ -64,6 +68,21 @@ function UserScreen() {
     }
     setSelected(target);
     setSheetOpen(true);
+  }
+
+  const reload = () => setReloadToken((t) => t + 1);
+
+  async function activate(target: User) {
+    setActivatingId(target.id);
+    try {
+      await api.updateUser(target.id, { is_active: true });
+      toast.success(`${target.name} diaktifkan.`);
+      reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal mengaktifkan pengguna.");
+    } finally {
+      setActivatingId(null);
+    }
   }
 
   useEffect(() => {
@@ -108,7 +127,7 @@ function UserScreen() {
       {list.error && !loading ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border p-6 text-sm">
           <p className="text-destructive">{list.error}</p>
-          <Button variant="outline" size="sm" onClick={() => setReloadToken((t) => t + 1)}>
+          <Button variant="outline" size="sm" onClick={reload}>
             Coba lagi
           </Button>
         </div>
@@ -121,14 +140,16 @@ function UserScreen() {
                 <TableHead>Username</TableHead>
                 <TableHead>Peran</TableHead>
                 <TableHead>Gerai</TableHead>
-                <TableHead>PIN</TableHead>
+                <TableHead>ID kasir</TableHead>
+                <TableHead>PIN void</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {list.users.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                     {loading ? <Loader2Icon className="mx-auto size-5 animate-spin" /> : "Belum ada pengguna."}
                   </TableCell>
                 </TableRow>
@@ -147,6 +168,9 @@ function UserScreen() {
                     <TableCell className="font-mono text-xs">{row.username}</TableCell>
                     <TableCell>{roleLabel[row.role] ?? row.role}</TableCell>
                     <TableCell>{row.outlet ? `${row.outlet.code} · ${row.outlet.name}` : "Semua gerai"}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {row.login_code ?? <span className="text-muted-foreground">—</span>}
+                    </TableCell>
                     <TableCell className="text-muted-foreground">
                       {row.role === "store_head" || row.role === "supervisor"
                         ? row.has_pin
@@ -161,6 +185,18 @@ function UserScreen() {
                         <Badge variant="outline">Aktif</Badge>
                       )}
                     </TableCell>
+                    {/* Klik di area aksi tidak boleh ikut membuka form ubah milik baris. */}
+                    <TableCell onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <UserRowActions
+                        user={row}
+                        isSelf={row.id === me?.id}
+                        locked={row.role === "owner" && me?.role !== "owner"}
+                        busy={activatingId === row.id}
+                        onEdit={() => openSheet(row)}
+                        onDeactivate={() => setDeactivating(row)}
+                        onActivate={() => void activate(row)}
+                      />
+                    </TableCell>
                   </TableRow>
                 ))
               )}
@@ -174,7 +210,13 @@ function UserScreen() {
         onOpenChange={setSheetOpen}
         user={selected}
         outlets={outlets}
-        onSaved={() => setReloadToken((t) => t + 1)}
+        onSaved={reload}
+      />
+
+      <DeactivateUserDialog
+        user={deactivating}
+        onOpenChange={(open) => !open && setDeactivating(null)}
+        onDone={reload}
       />
 
       {meta && meta.total > 0 && (

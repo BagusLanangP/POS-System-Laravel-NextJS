@@ -57,6 +57,14 @@ class UserFactory extends Factory
         return $this->state(fn (): array => ['pin_hash' => Hash::make($pin)]);
     }
 
+    public function withLoginPin(string $code, string $pin): static
+    {
+        return $this->state(fn (): array => [
+            'login_code' => $code,
+            'login_pin_hash' => Hash::make($pin),
+        ]);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn (): array => ['is_active' => false]);

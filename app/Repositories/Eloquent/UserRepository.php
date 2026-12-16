@@ -20,6 +20,11 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
         return User::query()->with('outlet')->where('username', $username)->first();
     }
 
+    public function findByLoginCode(string $loginCode): ?User
+    {
+        return User::query()->with('outlet')->where('login_code', $loginCode)->first();
+    }
+
     public function paginate(int $perPage, ?int $outletId = null): LengthAwarePaginator
     {
         return User::query()

@@ -21,6 +21,9 @@ export interface User {
   outlet: Outlet | null;
   /** Hanya ada di respons daftar/ubah user (kelola user). */
   has_pin?: boolean;
+  /** ID kasir untuk login cepat. Hanya kasir yang punya. */
+  login_code?: string | null;
+  has_login_pin?: boolean;
   is_active?: boolean;
 }
 
@@ -31,6 +34,8 @@ export interface CreateUserBody {
   role: Role;
   outlet_id: number | null;
   pin?: string;
+  login_code?: string;
+  login_pin?: string;
 }
 
 export interface UpdateUserBody {
@@ -40,6 +45,9 @@ export interface UpdateUserBody {
   role?: Role;
   outlet_id?: number | null;
   pin?: string;
+  /** null mencabut login PIN kasir. */
+  login_code?: string | null;
+  login_pin?: string;
   is_active?: boolean;
 }
 
@@ -439,6 +447,10 @@ export const api = {
   login: (username: string, password: string) =>
     request<{ token: string; user: User }>("POST", "/auth/login", {
       body: { username, password },
+    }),
+  loginWithPin: (loginCode: string, pin: string) =>
+    request<{ token: string; user: User }>("POST", "/auth/login-pin", {
+      body: { login_code: loginCode, pin },
     }),
   me: () => request<User>("GET", "/auth/me"),
   logout: () => request<null>("POST", "/auth/logout"),

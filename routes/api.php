@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function (): void {
     Route::post('/auth/login', [AuthController::class, 'login'])
         ->middleware('throttle:login');
+    Route::post('/auth/login-pin', [AuthController::class, 'loginWithPin'])
+        ->middleware('throttle:login-pin');
 
     // outlet.access: user non-admin hanya bisa menyentuh data gerainya sendiri.
     Route::middleware(['auth:sanctum', 'outlet.access'])->group(function (): void {
