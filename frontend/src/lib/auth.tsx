@@ -9,6 +9,7 @@ interface AuthContextValue {
   user: User | null;
   status: Status;
   login: (username: string, password: string) => Promise<void>;
+  loginWithPin: (loginCode: string, pin: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -53,12 +54,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("pos:unauthenticated", onUnauthenticated);
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const { data } = await api.login(username, password);
-    setToken(data.token);
-    setUser(data.user);
+  const startSession = useCallback((session: { token: string; user: User }) => {
+    setToken(session.token);
+    setUser(session.user);
     setStatus("authenticated");
   }, []);
+
+  const login = useCallback(
+    async (username: string, password: string) => startSession((await api.login(username, password)).data),
+    [startSession],
+  );
+
+  const loginWithPin = useCallback(
+    async (loginCode: string, pin: string) => startSession((await api.loginWithPin(loginCode, pin)).data),
+    [startSession],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -72,7 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, status, login, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, status, login, loginWithPin, logout }}>{children}</AuthContext.Provider>
   );
 }
 

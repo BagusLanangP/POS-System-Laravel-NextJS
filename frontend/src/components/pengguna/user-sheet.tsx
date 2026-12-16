@@ -18,6 +18,16 @@ const ROLES: Role[] = ["cashier", "supervisor", "store_head", "admin"];
 /** Hanya kepala toko dan supervisor yang menyetujui void, jadi hanya mereka yang punya PIN. */
 const needsPin = (role: Role) => role === "store_head" || role === "supervisor";
 
+/** Hanya kasir yang bisa masuk dengan ID kasir + PIN. */
+const canLoginWithPin = (role: Role) => role === "cashier";
+
+/** Nama field di form (camelCase) yang berbeda dari nama field di respons error API (snake_case). */
+const ERROR_KEYS: Partial<Record<keyof FormState, string>> = {
+  outletId: "outlet_id",
+  loginCode: "login_code",
+  loginPin: "login_pin",
+};
+
 interface FormState {
   name: string;
   username: string;
@@ -25,6 +35,8 @@ interface FormState {
   role: Role;
   outletId: string;
   pin: string;
+  loginCode: string;
+  loginPin: string;
   isActive: boolean;
 }
 
@@ -35,6 +47,8 @@ const EMPTY_FORM: FormState = {
   role: "cashier",
   outletId: "",
   pin: "",
+  loginCode: "",
+  loginPin: "",
   isActive: true,
 };
 
@@ -46,6 +60,8 @@ function formFrom(user: User): FormState {
     role: user.role,
     outletId: user.outlet_id ? String(user.outlet_id) : "",
     pin: "",
+    loginCode: user.login_code ?? "",
+    loginPin: "",
     isActive: user.is_active ?? true,
   };
 }
@@ -84,7 +100,7 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
-    setErrors((e) => ({ ...e, [key === "outletId" ? "outlet_id" : key]: "" }));
+    setErrors((e) => ({ ...e, [ERROR_KEYS[key] ?? key]: "" }));
   }
 
   function validate(): Record<string, string> {
@@ -98,6 +114,13 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
       const hadPin = editing && user.has_pin === true;
       if (!form.pin && !hadPin) found.pin = "PIN wajib diisi untuk peran ini.";
       if (form.pin && !/^\d{4,6}$/.test(form.pin)) found.pin = "PIN harus 4–6 angka.";
+    }
+    if (canLoginWithPin(form.role)) {
+      const hadLoginPin = editing && user.has_login_pin === true;
+      if (form.loginCode && !/^\d{3,8}$/.test(form.loginCode)) found.login_code = "ID kasir harus 3–8 angka.";
+      if (form.loginPin && !/^\d{6}$/.test(form.loginPin)) found.login_pin = "PIN login harus 6 angka.";
+      if (form.loginPin && !form.loginCode) found.login_code = "Isi ID kasir untuk PIN ini.";
+      if (form.loginCode && !form.loginPin && !hadLoginPin) found.login_pin = "PIN login wajib diisi bersama ID kasir.";
     }
     return found;
   }
@@ -113,6 +136,7 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
     try {
       const outletId = isAdminRole ? null : Number(form.outletId);
       const pin = needsPin(form.role) && form.pin ? form.pin : undefined;
+      const loginPin = canLoginWithPin(form.role) && form.loginPin ? form.loginPin : undefined;
       if (editing) {
         const body: UpdateUserBody = {
           name: form.name.trim(),
@@ -123,6 +147,11 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
         };
         if (form.password) body.password = form.password;
         if (pin) body.pin = pin;
+        if (canLoginWithPin(form.role)) {
+          // Kosong = cabut login PIN, jadi selalu dikirim untuk kasir.
+          body.login_code = form.loginCode || null;
+          if (loginPin) body.login_pin = loginPin;
+        }
         await api.updateUser(user.id, body);
         toast.success("Pengguna diperbarui.");
       } else {
@@ -133,6 +162,8 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
           role: form.role,
           outlet_id: outletId,
           ...(pin ? { pin } : {}),
+          ...(canLoginWithPin(form.role) && form.loginCode ? { login_code: form.loginCode } : {}),
+          ...(loginPin ? { login_pin: loginPin } : {}),
         });
         toast.success("Pengguna dibuat.");
       }
@@ -263,6 +294,53 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
                   menyetujui void.
                 </p>
               </Field>
+            )}
+
+            {canLoginWithPin(form.role) && (
+              <div className="grid gap-4 rounded-lg border p-3">
+                <div>
+                  <p className="text-sm font-medium">Login cepat kasir</p>
+                  <p className="text-xs text-muted-foreground">
+                    Kasir masuk dengan ID kasir dan PIN tanpa mengetik password. Boleh dikosongkan.
+                  </p>
+                </div>
+                <Field label="ID kasir" htmlFor="user-login-code" error={errors.login_code}>
+                  <Input
+                    id="user-login-code"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={8}
+                    disabled={busy}
+                    value={form.loginCode}
+                    aria-invalid={errors.login_code ? true : undefined}
+                    onChange={(e) => set("loginCode", e.target.value.replace(/\D/g, ""))}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    3–8 angka, harus unik.{editing && user.login_code ? " Kosongkan untuk mencabut login PIN." : ""}
+                  </p>
+                </Field>
+                <Field
+                  label={editing && user.has_login_pin ? "PIN login baru" : "PIN login"}
+                  htmlFor="user-login-pin"
+                  error={errors.login_pin}
+                >
+                  <Input
+                    id="user-login-pin"
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={6}
+                    disabled={busy}
+                    value={form.loginPin}
+                    aria-invalid={errors.login_pin ? true : undefined}
+                    onChange={(e) => set("loginPin", e.target.value.replace(/\D/g, ""))}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {editing && user.has_login_pin ? "Kosongkan untuk tidak mengubah PIN. " : ""}6 angka. Berbeda dari
+                    PIN void milik supervisor.
+                  </p>
+                </Field>
+              </div>
             )}
 
             {editing && (
