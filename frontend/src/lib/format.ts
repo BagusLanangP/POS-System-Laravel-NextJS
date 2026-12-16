@@ -15,6 +15,7 @@ export function formatNumber(value: number): string {
 }
 
 export const roleLabel: Record<string, string> = {
+  owner: "Owner",
   admin: "Admin",
   store_head: "Kepala Toko",
   supervisor: "Supervisor",

@@ -15,8 +15,11 @@ import { roleLabel } from "@/lib/format";
 
 const ROLES: Role[] = ["cashier", "supervisor", "store_head", "admin"];
 
-/** Hanya kepala toko dan supervisor yang menyetujui void, jadi hanya mereka yang punya PIN. */
-const needsPin = (role: Role) => role === "store_head" || role === "supervisor";
+/** Role global: tidak terikat ke satu gerai. */
+const isGlobalRole = (role: Role) => role === "admin" || role === "owner";
+
+/** Kepala toko dan supervisor memakai PIN untuk menyetujui void; owner untuk konfirmasi pembersihan log. */
+const needsPin = (role: Role) => role === "store_head" || role === "supervisor" || role === "owner";
 
 /** Hanya kasir yang bisa masuk dengan ID kasir + PIN. */
 const canLoginWithPin = (role: Role) => role === "cashier";
@@ -94,7 +97,9 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
 
   const editing = user !== null;
   const isSelf = editing && me?.id === user.id;
-  const isAdminRole = form.role === "admin";
+  const isAdminRole = isGlobalRole(form.role);
+  // Hanya owner yang boleh memberi role owner (admin tidak bisa menaikkan siapa pun).
+  const roleChoices: Role[] = me?.role === "owner" || form.role === "owner" ? [...ROLES, "owner"] : ROLES;
   // Gerai nonaktif tidak bisa dipilih untuk user baru, kecuali itu gerai user yang sedang diubah.
   const outletChoices = outlets.filter((o) => o.is_active || String(o.id) === form.outletId);
 
@@ -244,7 +249,7 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
                 value={form.role}
                 onChange={(e) => set("role", e.target.value as Role)}
               >
-                {ROLES.map((role) => (
+                {roleChoices.map((role) => (
                   <option key={role} value={role}>
                     {roleLabel[role]}
                   </option>
@@ -255,7 +260,7 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
 
             {isAdminRole ? (
               <p className="rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
-                Admin tidak terikat ke satu gerai dan bisa mengelola semua gerai.
+                {form.role === "owner" ? "Owner" : "Admin"} tidak terikat ke satu gerai dan bisa mengelola semua gerai.
               </p>
             ) : (
               <Field label="Gerai" htmlFor="user-outlet" error={errors.outlet_id}>
@@ -291,7 +296,7 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
                 />
                 <p className="text-xs text-muted-foreground">
                   {editing && user.has_pin ? "Kosongkan untuk tidak mengubah PIN. " : ""}4–6 angka, dipakai untuk
-                  menyetujui void.
+                  {form.role === "owner" ? "konfirmasi pembersihan log." : "menyetujui void."}
                 </p>
               </Field>
             )}

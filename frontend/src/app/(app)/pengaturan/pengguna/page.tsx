@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api, type Outlet, type PageMeta, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatNumber, roleLabel } from "@/lib/format";
+import { isAdminLevel } from "@/lib/permissions";
 
 const PER_PAGE = 25;
 
@@ -31,7 +32,7 @@ export default function PenggunaPage() {
           <ThemeToggle />
         </div>
       </header>
-      {user?.role === "admin" ? (
+      {isAdminLevel(user?.role) ? (
         <UserScreen />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
@@ -61,6 +62,10 @@ function UserScreen() {
   const [activatingId, setActivatingId] = useState<number | null>(null);
 
   function openSheet(target: User | null) {
+    if (target?.role === "owner" && me?.role !== "owner") {
+      toast.info("Akun owner hanya bisa diubah oleh owner.");
+      return;
+    }
     setSelected(target);
     setSheetOpen(true);
   }
@@ -185,6 +190,7 @@ function UserScreen() {
                       <UserRowActions
                         user={row}
                         isSelf={row.id === me?.id}
+                        locked={row.role === "owner" && me?.role !== "owner"}
                         busy={activatingId === row.id}
                         onEdit={() => openSheet(row)}
                         onDeactivate={() => setDeactivating(row)}

@@ -9,6 +9,7 @@ use App\Exceptions\SkuImmutableException;
 use App\Exceptions\SkuTakenException;
 use App\Models\Product;
 use App\Repositories\Contracts\ProductRepositoryInterface;
+use App\Support\AuditDiff;
 use App\Support\QueryErrors;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\QueryException;
@@ -22,9 +23,15 @@ use Illuminate\Support\Facades\DB;
  */
 class ProductService
 {
+    /**
+     * Field yang perubahannya dicatat di audit product.updated.
+     */
+    private const AUDITED_FIELDS = ['name', 'category_id', 'unit', 'is_active'];
+
     public function __construct(
         private readonly ProductRepositoryInterface $products,
         private readonly ProductBarcodeService $barcodes,
+        private readonly AuditService $audit,
     ) {}
 
     public function paginate(ProductFilters $filters): LengthAwarePaginator
@@ -60,7 +67,17 @@ class ProductService
                     $this->products->addBarcode($product, $barcode['barcode'], $index === $primaryIndex);
                 }
 
-                return $product->load(['category', 'barcodes']);
+                $product->load(['category', 'barcodes']);
+
+                $this->audit->record('product.created', $product, [
+                    'sku' => $product->sku,
+                    'name' => $product->name,
+                    'category_id' => $product->category_id,
+                    'unit' => $product->unit instanceof \BackedEnum ? $product->unit->value : $product->unit,
+                    'barcodes' => $product->barcodes->pluck('barcode')->all(),
+                ]);
+
+                return $product;
             });
         } catch (QueryException $e) {
             // SKU atau barcode dipakai request lain di antara pengecekan dan penyimpanan.
@@ -82,9 +99,18 @@ class ProductService
         }
         unset($attributes['sku']);
 
-        /** @var Product $product */
-        $product = $this->products->update($product, $attributes);
+        return DB::transaction(function () use ($product, $attributes): Product {
+            $before = $product->only(self::AUDITED_FIELDS);
 
-        return $product->load(['category', 'barcodes']);
+            /** @var Product $product */
+            $product = $this->products->update($product, $attributes);
+
+            $changes = AuditDiff::between($before, $product->only(self::AUDITED_FIELDS), self::AUDITED_FIELDS);
+            if ($changes !== null) {
+                $this->audit->record('product.updated', $product, $changes);
+            }
+
+            return $product->load(['category', 'barcodes']);
+        });
     }
 }

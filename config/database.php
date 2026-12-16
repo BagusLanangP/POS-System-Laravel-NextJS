@@ -97,6 +97,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Laravel menulis waktu UTC tanpa offset; sesi harus UTC juga supaya
+            // timestamptz tidak bergeser sebesar zona waktu server PostgreSQL.
+            'timezone' => env('DB_TIMEZONE', 'UTC'),
         ],
 
         'sqlsrv' => [

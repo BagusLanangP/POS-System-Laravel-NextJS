@@ -67,9 +67,17 @@ class User extends Authenticatable
         return $this->belongsTo(Outlet::class);
     }
 
+    /**
+     * Setingkat admin: admin atau owner. Owner mewarisi semua hak admin.
+     */
     public function isAdmin(): bool
     {
-        return $this->role === Role::Admin;
+        return in_array($this->role, [Role::Admin, Role::Owner], true);
+    }
+
+    public function isOwner(): bool
+    {
+        return $this->role === Role::Owner;
     }
 
     /**

@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api, type Category } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatNumber } from "@/lib/format";
+import { isAdminLevel } from "@/lib/permissions";
 
 export default function KategoriPage() {
   const { user } = useAuth();
@@ -27,7 +28,7 @@ export default function KategoriPage() {
           <ThemeToggle />
         </div>
       </header>
-      {user?.role === "admin" ? (
+      {isAdminLevel(user?.role) ? (
         <CategoryScreen />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">

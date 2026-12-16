@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\PromoType;
-use App\Enums\Role;
 use App\Exceptions\PromoInvalidPeriodException;
 use App\Exceptions\PromoInvalidValueException;
 use App\Exceptions\PromoOverlapException;
@@ -33,7 +32,7 @@ class PromoService
      */
     public function paginate(User $user, ?int $outletId, ?string $search, ?string $status, int $perPage): LengthAwarePaginator
     {
-        if ($user->role !== Role::Admin) {
+        if (! $user->isAdmin()) {
             $outletId = $user->outlet_id;
         }
 

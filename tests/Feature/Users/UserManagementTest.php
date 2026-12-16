@@ -50,7 +50,7 @@ it('rejects an outlet for an admin user', function () {
 it('rejects an unknown role', function () {
     actingAsRole(Role::Admin);
 
-    $this->postJson('/api/v1/users', userPayload(['role' => 'owner']))
+    $this->postJson('/api/v1/users', userPayload(['role' => 'janitor']))
         ->assertUnprocessable()
         ->assertJsonStructure(['error' => ['errors' => ['role']]]);
 });

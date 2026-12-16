@@ -14,6 +14,7 @@ import { api, type Category, type PageMeta, type Product } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatNumber } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
+import { isAdminLevel } from "@/lib/permissions";
 
 const PER_PAGE = 25;
 
@@ -32,7 +33,7 @@ export default function ProdukPage() {
           <ThemeToggle />
         </div>
       </header>
-      {user?.role === "admin" ? (
+      {isAdminLevel(user?.role) ? (
         <ProductScreen />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">

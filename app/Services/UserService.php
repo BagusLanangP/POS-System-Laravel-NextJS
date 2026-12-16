@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Exceptions\CannotModifySelfException;
 use App\Models\User;
 use App\Repositories\Contracts\UserRepositoryInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -41,8 +42,9 @@ class UserService
         return $this->users->paginate($perPage, $outletId);
     }
 
-    public function create(CreateUserData $data): User
+    public function create(CreateUserData $data, User $actor): User
     {
+        $this->assertMayAssignRole($actor, $data->role);
         $this->assertOutletMatchesRole($data->role, $data->outletId);
         $this->assertLoginPinAllowedForRole($data->role, $data->loginCode, $data->loginPin);
         $this->assertPinMatchesRole($data->role, $data->pin, hasExistingPin: false);
@@ -77,9 +79,11 @@ class UserService
     {
         $role = $data->has('role') ? $data->role : $user->role;
 
-        if ($user->is($actor) && ($role !== Role::Admin || $data->isActive === false)) {
+        if ($user->is($actor) && ($role->requiresOutlet() || $data->isActive === false)) {
             throw new CannotModifySelfException;
         }
+
+        $this->assertMayAssignRole($actor, $role);
 
         $outletId = match (true) {
             $data->has('outlet_id') => $data->outletId,
@@ -123,7 +127,7 @@ class UserService
 
             $user->fill($attributes);
 
-            if (! $role->canApproveVoid()) {
+            if (! $role->requiresPin()) {
                 $user->pin_hash = null;
             } elseif ($data->has('pin') && $data->pin !== null) {
                 $user->pin_hash = Hash::make($data->pin);
@@ -156,6 +160,17 @@ class UserService
         });
     }
 
+    /**
+     * Hanya owner yang boleh memberikan role owner (mencegah admin
+     * menaikkan dirinya atau orang lain).
+     */
+    private function assertMayAssignRole(User $actor, Role $role): void
+    {
+        if ($role === Role::Owner && ! $actor->isOwner()) {
+            throw new AuthorizationException('Hanya owner yang boleh memberikan role owner.');
+        }
+    }
+
     private function assertOutletMatchesRole(Role $role, ?int $outletId): void
     {
         if ($role->requiresOutlet() && $outletId === null) {
@@ -166,22 +181,22 @@ class UserService
 
         if (! $role->requiresOutlet() && $outletId !== null) {
             throw ValidationException::withMessages([
-                'outlet_id' => 'Admin tidak boleh terikat ke gerai.',
+                'outlet_id' => 'Admin dan owner tidak boleh terikat ke gerai.',
             ]);
         }
     }
 
     private function assertPinMatchesRole(Role $role, ?string $pin, bool $hasExistingPin): void
     {
-        if ($pin !== null && ! $role->canApproveVoid()) {
+        if ($pin !== null && ! $role->requiresPin()) {
             throw ValidationException::withMessages([
-                'pin' => 'PIN hanya untuk kepala toko dan supervisor.',
+                'pin' => 'PIN hanya untuk owner, kepala toko, dan supervisor.',
             ]);
         }
 
-        if ($pin === null && ! $hasExistingPin && $role->canApproveVoid()) {
+        if ($pin === null && ! $hasExistingPin && $role->requiresPin()) {
             throw ValidationException::withMessages([
-                'pin' => 'PIN wajib diisi untuk kepala toko dan supervisor.',
+                'pin' => 'PIN wajib diisi untuk owner, kepala toko, dan supervisor.',
             ]);
         }
     }

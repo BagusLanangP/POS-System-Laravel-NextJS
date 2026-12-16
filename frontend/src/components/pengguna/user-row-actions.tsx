@@ -8,6 +8,8 @@ interface UserRowActionsProps {
   user: User;
   /** Akun yang sedang dipakai tidak boleh menonaktifkan dirinya sendiri. */
   isSelf: boolean;
+  /** Akun owner hanya bisa diubah owner, jadi admin tidak boleh mengubah atau menonaktifkannya. */
+  locked: boolean;
   busy: boolean;
   onEdit: () => void;
   onDeactivate: () => void;
@@ -18,12 +20,20 @@ interface UserRowActionsProps {
  * Pengguna tidak dihapus karena shift, penjualan, dan audit merujuk ke mereka
  * (docs/features/auth-roles.md). "Hapus" di sini berarti nonaktifkan.
  */
-export function UserRowActions({ user, isSelf, busy, onEdit, onDeactivate, onActivate }: UserRowActionsProps) {
+export function UserRowActions({ user, isSelf, locked, busy, onEdit, onDeactivate, onActivate }: UserRowActionsProps) {
   const active = user.is_active !== false;
+  const lockedTitle = "Akun owner hanya bisa diubah oleh owner";
 
   return (
     <div className="flex justify-end gap-1">
-      <Button variant="ghost" size="icon-sm" aria-label={`Ubah ${user.name}`} title="Ubah" onClick={onEdit}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Ubah ${user.name}`}
+        title={locked ? lockedTitle : "Ubah"}
+        disabled={locked}
+        onClick={onEdit}
+      >
         <PencilIcon />
       </Button>
       {active ? (
@@ -32,8 +42,8 @@ export function UserRowActions({ user, isSelf, busy, onEdit, onDeactivate, onAct
           size="icon-sm"
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           aria-label={`Nonaktifkan ${user.name}`}
-          title={isSelf ? "Akun Anda sendiri tidak bisa dinonaktifkan" : "Nonaktifkan"}
-          disabled={isSelf || busy}
+          title={locked ? lockedTitle : isSelf ? "Akun Anda sendiri tidak bisa dinonaktifkan" : "Nonaktifkan"}
+          disabled={isSelf || locked || busy}
           onClick={onDeactivate}
         >
           <UserXIcon />
@@ -43,8 +53,8 @@ export function UserRowActions({ user, isSelf, busy, onEdit, onDeactivate, onAct
           variant="ghost"
           size="icon-sm"
           aria-label={`Aktifkan ${user.name}`}
-          title="Aktifkan"
-          disabled={busy}
+          title={locked ? lockedTitle : "Aktifkan"}
+          disabled={locked || busy}
           onClick={onActivate}
         >
           <UserCheckIcon />

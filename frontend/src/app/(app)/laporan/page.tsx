@@ -13,6 +13,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { api, type CashierReport, type Outlet, type OutletReport } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useOutlet } from "@/lib/outlet";
+import { isAdminLevel } from "@/lib/permissions";
 
 export default function LaporanPage() {
   const { user } = useAuth();
@@ -28,7 +29,7 @@ export default function LaporanPage() {
         </div>
       </header>
       {user && user.role !== "cashier" ? (
-        <ReportScreen isAdmin={user.role === "admin"} />
+        <ReportScreen isAdmin={isAdminLevel(user.role)} />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-center text-muted-foreground">
           Laporan untuk admin, kepala toko, dan supervisor.

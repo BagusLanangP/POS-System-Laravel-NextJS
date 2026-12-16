@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Role;
+use App\Models\AuditLog;
 use App\Models\Outlet;
 use App\Models\User;
 
@@ -143,4 +144,41 @@ it('clears the failure counter after a successful login', function () {
         $this->postJson('/api/v1/auth/login-pin', pinLoginPayload(['pin' => '000000']))
             ->assertUnauthorized();
     }
+});
+
+it('audits a PIN login with the user and device', function () {
+    $user = cashierWithPin();
+
+    $this->postJson('/api/v1/auth/login-pin', pinLoginPayload(['device_name' => 'PC-Kasir']))->assertOk();
+
+    $log = AuditLog::where('action', 'auth.login')->sole();
+    expect($log->user_id)->toBe($user->id)
+        ->and($log->payload)->toEqual(['device_name' => 'PC-Kasir']);
+});
+
+it('audits failed PIN logins by code and reason, never the PIN', function () {
+    cashierWithPin();
+
+    $this->postJson('/api/v1/auth/login-pin', pinLoginPayload(['pin' => '000000']))->assertUnauthorized();
+
+    $log = AuditLog::where('action', 'auth.login_failed')->sole();
+    expect($log->user_id)->toBeNull()
+        ->and($log->payload)->toEqual(['login_code' => '101', 'reason' => 'wrong_credentials'])
+        ->and(json_encode(AuditLog::all()->pluck('payload')))->not->toContain('000000');
+});
+
+it('audits an inactive cashier and a locked code with their reasons', function () {
+    cashierWithPin(['is_active' => false]);
+
+    $this->postJson('/api/v1/auth/login-pin', pinLoginPayload())->assertForbidden();
+    expect(AuditLog::where('action', 'auth.login_failed')->latest('id')->first()->payload)
+        ->toEqual(['login_code' => '101', 'reason' => 'inactive']);
+
+    foreach (range(1, 5) as $attempt) {
+        $this->postJson('/api/v1/auth/login-pin', pinLoginPayload(['pin' => '000000']))->assertUnauthorized();
+    }
+    $this->postJson('/api/v1/auth/login-pin', pinLoginPayload())->assertTooManyRequests();
+
+    expect(AuditLog::where('action', 'auth.login_failed')->latest('id')->first()->payload)
+        ->toEqual(['login_code' => '101', 'reason' => 'locked']);
 });
