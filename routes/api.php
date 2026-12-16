@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CartRemovalController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\OutletController;
 use App\Http\Controllers\Api\V1\OutletPriceController;
@@ -61,9 +62,13 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/sales/{sale}', [SaleController::class, 'show']);
         Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->middleware('throttle:void');
 
+        // Barang dihapus dari keranjang sebelum dibayar (dikirim layar kasir di latar belakang)
+        Route::post('/cart-removals', [CartRemovalController::class, 'store']);
+
         // Laporan harian (BP-11)
         Route::get('/reports/daily-outlet', [ReportController::class, 'dailyOutlet']);
         Route::get('/reports/daily-cashier', [ReportController::class, 'dailyCashier']);
+        Route::get('/reports/cart-removals', [ReportController::class, 'cartRemovals']);
 
         // Log aktivitas (admin dan owner). Tidak ada edit/hapus per baris.
         Route::get('/audit-logs', [AuditLogController::class, 'index']);

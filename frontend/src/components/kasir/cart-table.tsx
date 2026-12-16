@@ -13,7 +13,8 @@ interface CartTableProps {
   selectedId: number | null;
   /** focusScan false saat yang diklik kotak qty, supaya kasir bisa mengetik jumlah */
   onSelect: (productId: number, focusScan: boolean) => void;
-  onQtyChange: (productId: number, qty: number) => void;
+  /** `typed`: dari kotak jumlah yang sedang diketik (pengurangan dihitung bersih setelah selesai). */
+  onQtyChange: (productId: number, qty: number, typed?: boolean) => void;
   onRemove: (productId: number) => void;
 }
 
@@ -40,15 +41,15 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
   }
 
   return (
-    <table className="w-full min-w-[400px] text-sm">
-      <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground">
+    <table className="w-full min-w-[400px] text-base">
+      <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground [&_th]:py-2">
         <tr className="border-b">
-          <th className="hidden w-10 px-2 py-2 xl:px-3 text-left font-medium xl:table-cell">#</th>
-          <th className="px-2 py-2 xl:px-3 text-left font-medium">Barang</th>
-          <th className="px-2 py-2 xl:px-3 text-right font-medium">Harga</th>
-          <th className="px-2 py-2 xl:px-3 text-center font-medium">Qty</th>
-          <th className="px-2 py-2 xl:px-3 text-right font-medium">Subtotal</th>
-          <th className="w-10 px-2 py-2 xl:px-3" />
+          <th className="hidden w-10 px-2 py-2.5 xl:px-3 text-left font-medium xl:table-cell">#</th>
+          <th className="px-2 py-2.5 xl:px-3 text-left font-medium">Barang</th>
+          <th className="px-2 py-2.5 xl:px-3 text-right font-medium">Harga</th>
+          <th className="px-2 py-2.5 xl:px-3 text-center font-medium">Qty</th>
+          <th className="px-2 py-2.5 xl:px-3 text-right font-medium">Subtotal</th>
+          <th className="w-10 px-2 py-2.5 xl:px-3" />
         </tr>
       </thead>
       <tbody>
@@ -67,25 +68,22 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 "bg-highlight/10 shadow-[inset_3px_0_0_var(--color-highlight)] hover:bg-highlight/15",
             )}
           >
-            <td className="hidden px-2 py-2 xl:px-3 text-muted-foreground tabular-nums xl:table-cell">{index + 1}</td>
-            <td className="px-2 py-2 xl:px-3">
-              <div className="font-medium">{item.name}</div>
-              <div className="text-xs text-muted-foreground">
-                {item.sku}
-                {item.barcode && ` · ${item.barcode}`}
-              </div>
+            <td className="hidden px-2 py-2.5 xl:px-3 text-muted-foreground tabular-nums xl:table-cell">{index + 1}</td>
+            <td className="px-2 py-2.5 xl:px-3">
+              <div className="leading-snug font-medium">{item.name}</div>
+              <div className="text-xs text-muted-foreground">{item.sku}</div>
             </td>
-            <td className="px-2 py-2 xl:px-3 text-right tabular-nums">
+            <td className="px-2 py-2.5 xl:px-3 text-right tabular-nums">
               {item.discount ? (
                 <>
-                  <div className="text-xs text-muted-foreground line-through">{formatRupiah(item.price)}</div>
+                  <div className="text-sm text-muted-foreground line-through">{formatRupiah(item.price)}</div>
                   <div className="font-medium text-primary">{formatRupiah(item.price - item.discount)}</div>
                 </>
               ) : (
                 formatRupiah(item.price)
               )}
             </td>
-            <td className="px-2 py-2 xl:px-3">
+            <td className="px-2 py-2.5 xl:px-3">
               <div className="flex items-center justify-center gap-1">
                 <Button
                   variant="outline"
@@ -99,7 +97,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 <Input
                   aria-label={`Jumlah ${item.name}`}
                   inputMode="numeric"
-                  className="h-7 w-12 px-1 text-center tabular-nums"
+                  className="h-8 w-14 px-1 text-center text-base tabular-nums"
                   value={item.qty}
                   // Pilih seluruh angka saat diklik, supaya angka baru menggantikan yang lama.
                   // preventDefault di mouseup mencegah browser membatalkan pilihan itu.
@@ -111,7 +109,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                   }}
                   onChange={(e) => {
                     const qty = Number.parseInt(e.target.value.replace(/\D/g, ""), 10);
-                    if (!Number.isNaN(qty) && qty > 0) onQtyChange(item.productId, Math.min(qty, MAX_QTY));
+                    if (!Number.isNaN(qty) && qty > 0) onQtyChange(item.productId, Math.min(qty, MAX_QTY), true);
                   }}
                 />
                 <Button
@@ -125,10 +123,10 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 </Button>
               </div>
             </td>
-            <td className="px-2 py-2 xl:px-3 text-right font-medium tabular-nums">
+            <td className="px-2 py-2.5 xl:px-3 text-right font-semibold tabular-nums">
               {formatRupiah((item.price - (item.discount ?? 0)) * item.qty)}
             </td>
-            <td className="px-2 py-2 xl:px-3">
+            <td className="px-2 py-2.5 xl:px-3">
               <Button
                 variant="ghost"
                 size="icon-sm"

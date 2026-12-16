@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2Icon, RefreshCwIcon } from "lucide-react";
+import { CartRemovalsDialog } from "@/components/laporan/cart-removals-dialog";
 import { CashierTable } from "@/components/laporan/cashier-table";
 import { ReportSummary } from "@/components/laporan/report-summary";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -53,6 +54,7 @@ function ReportScreen({ isAdmin }: { isAdmin: boolean }) {
   const [date, setDate] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
   const [report, setReport] = useState<ReportState>({ key: "", data: null, error: null });
+  const [removalsOf, setRemovalsOf] = useState<{ id: number; name: string } | null>(null);
 
   const outletId = chosenOutletId ?? outlet?.id;
 
@@ -121,8 +123,18 @@ function ReportScreen({ isAdmin }: { isAdmin: boolean }) {
           <ReportSummary report={data.outlet} />
           <h2 className="font-semibold">Per kasir</h2>
           <div className="shrink-0 overflow-x-auto rounded-lg border">
-            <CashierTable rows={data.cashiers.cashiers} />
+            <CashierTable rows={data.cashiers.cashiers} onShowRemovals={setRemovalsOf} />
           </div>
+          {outletId !== undefined && (
+            <CartRemovalsDialog
+              outletId={outletId}
+              date={date || undefined}
+              cashier={removalsOf}
+              onOpenChange={(open) => {
+                if (!open) setRemovalsOf(null);
+              }}
+            />
+          )}
         </>
       ) : (
         <Loader2Icon className="mx-auto mt-10 size-6 animate-spin text-muted-foreground" />

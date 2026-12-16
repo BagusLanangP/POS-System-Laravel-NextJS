@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RupiahInput } from "@/components/kasir/rupiah-input";
 import type { CloseResult } from "@/components/kasir/use-shift";
-import { formatRupiah } from "@/lib/format";
+import { formatNumber, formatRupiah } from "@/lib/format";
 
 interface CloseShiftDialogProps {
   open: boolean;
@@ -121,6 +121,22 @@ export function CloseShiftDialog({ open, onOpenChange, onCloseShift, onDone }: C
                 </dd>
               </div>
             </dl>
+            {result.removals && (
+              <dl className="grid gap-2 rounded-lg border p-4 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Barang dihapus dari keranjang</dt>
+                  <dd className="tabular-nums">{formatNumber(result.removals.removal_count)}×</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Transaksi dibatalkan</dt>
+                  <dd className="tabular-nums">{formatNumber(result.removals.cancel_count)}×</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Nilai dihapus</dt>
+                  <dd className="tabular-nums">{formatRupiah(result.removals.removal_total)}</dd>
+                </div>
+              </dl>
+            )}
             <Button autoFocus onClick={finish}>
               OK
             </Button>

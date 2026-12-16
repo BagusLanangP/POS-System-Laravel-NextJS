@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Repositories\Contracts\AuditLogRepositoryInterface;
+use App\Repositories\Contracts\CartRemovalRepositoryInterface;
 use App\Repositories\Contracts\CategoryRepositoryInterface;
 use App\Repositories\Contracts\OutletPriceRepositoryInterface;
 use App\Repositories\Contracts\OutletRepositoryInterface;
@@ -14,6 +15,7 @@ use App\Repositories\Contracts\ShiftRepositoryInterface;
 use App\Repositories\Contracts\StockRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Repositories\Eloquent\AuditLogRepository;
+use App\Repositories\Eloquent\CartRemovalRepository;
 use App\Repositories\Eloquent\CategoryRepository;
 use App\Repositories\Eloquent\OutletPriceRepository;
 use App\Repositories\Eloquent\OutletRepository;
@@ -33,6 +35,7 @@ class RepositoryServiceProvider extends ServiceProvider
      */
     public array $bindings = [
         AuditLogRepositoryInterface::class => AuditLogRepository::class,
+        CartRemovalRepositoryInterface::class => CartRemovalRepository::class,
         CategoryRepositoryInterface::class => CategoryRepository::class,
         OutletPriceRepositoryInterface::class => OutletPriceRepository::class,
         OutletRepositoryInterface::class => OutletRepository::class,

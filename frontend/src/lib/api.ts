@@ -174,7 +174,44 @@ export type CashierReportRow = SalesMetrics & {
   open_shift_count: number;
   /** null = belum ada shift yang ditutup, jadi selisih belum diketahui. */
   cash_difference: number | null;
+  /** Baris yang dihapus atau qty yang dikurangi dari keranjang sebelum dibayar. */
+  removal_count: number;
+  /** Keranjang yang dibatalkan seluruhnya. */
+  cancel_count: number;
+  /** Nilai semua barang yang dihapus/dibatalkan (harga gerai dikurangi promo). */
+  removal_total: number;
 };
+
+export type CartRemovalKind = "line_removed" | "qty_reduced" | "cart_cancelled";
+export type CartCancelReason = "customer_cancelled" | "insufficient_money" | "input_error" | "hold_discarded";
+
+/** Satu kejadian pengurangan keranjang yang dikirim layar kasir. Harga dihitung server. */
+export interface CartRemovalEvent {
+  client_uuid: string;
+  product_id: number;
+  qty: number;
+  kind: CartRemovalKind;
+  occurred_at: string;
+  batch_uuid?: string;
+  reason?: CartCancelReason;
+}
+
+export interface CartRemovalRow {
+  id: number;
+  occurred_at: string;
+  shift_id: number;
+  cashier: { id: number; name: string; username: string } | null;
+  product: { id: number; sku: string; name: string } | null;
+  kind: CartRemovalKind;
+  batch_uuid: string | null;
+  reason: CartCancelReason | null;
+  qty: number;
+  unit_price: number;
+  unit_discount: number;
+  line_value: number;
+}
+
+export type CartRemovalReport = ReportHeader & { items: CartRemovalRow[] };
 
 export type CashierReport = ReportHeader & { cashiers: CashierReportRow[] };
 
@@ -193,6 +230,14 @@ export interface Shift {
   closing_note: string | null;
   /** Shift dibuka di hari sebelumnya: harus ditutup dulu sebelum jualan. */
   stale: boolean;
+}
+
+export interface ShiftSummary {
+  sales_count: number;
+  void_count: number;
+  removal_count: number;
+  cancel_count: number;
+  removal_total: number;
 }
 
 export type PaymentMethod = "cash" | "qris" | "edc";
@@ -467,6 +512,8 @@ export const api = {
       body: { counted_cash: countedCash, closing_note: closingNote || null },
     }),
   createSale: (body: CreateSaleBody) => request<Sale>("POST", "/sales", { body }),
+  recordCartRemovals: (shiftId: number, events: CartRemovalEvent[]) =>
+    request<{ recorded: number }>("POST", "/cart-removals", { body: { shift_id: shiftId, events } }),
   sales: (query: { shift_id?: number; page?: number; per_page?: number } = {}) =>
     request<Sale[]>("GET", "/sales", { query }),
   sale: (id: number) => request<Sale>("GET", `/sales/${id}`),
@@ -491,6 +538,11 @@ export const api = {
     request<OutletReport>("GET", "/reports/daily-outlet", { query: { outlet_id: outletId, date } }),
   dailyCashierReport: (outletId: number, date?: string) =>
     request<CashierReport>("GET", "/reports/daily-cashier", { query: { outlet_id: outletId, date } }),
+  cartRemovalsReport: (outletId: number, date: string | undefined, cashierId: number) =>
+    request<CartRemovalReport>("GET", "/reports/cart-removals", {
+      query: { outlet_id: outletId, date, cashier_id: cashierId },
+    }),
+  shiftSummary: (shiftId: number) => request<ShiftSummary>("GET", `/shifts/${shiftId}/summary`),
   auditLogs: (query: AuditLogQuery) => request<AuditLogEntry[]>("GET", "/audit-logs", { query: { ...query } }),
   auditActions: () => request<AuditAction[]>("GET", "/audit-logs/actions"),
   auditPurgeable: (before: string) => request<AuditPurgePreview>("GET", "/audit-logs/purgeable", { query: { before } }),
