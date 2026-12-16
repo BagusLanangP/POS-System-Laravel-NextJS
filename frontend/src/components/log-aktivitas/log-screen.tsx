@@ -241,7 +241,7 @@ export function LogScreen({ canPurge }: { canPurge: boolean }) {
           </Button>
         </div>
       ) : (
-        <div className="rounded-lg border">
+        <div className="shrink-0 overflow-x-auto rounded-lg border">
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow className="hover:bg-transparent">
@@ -249,8 +249,8 @@ export function LogScreen({ canPurge }: { canPurge: boolean }) {
                 <TableHead>Pelaku</TableHead>
                 <TableHead>Aktivitas</TableHead>
                 <TableHead>Jenis</TableHead>
-                <TableHead>Objek</TableHead>
-                <TableHead className="w-8" />
+                <TableHead className="hidden xl:table-cell">Objek</TableHead>
+                <TableHead className="hidden w-8 xl:table-cell" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -291,8 +291,10 @@ export function LogScreen({ canPurge }: { canPurge: boolean }) {
                     <TableCell className="py-2.5">
                       <Badge variant={GROUP_VARIANT[row.group] ?? "outline"}>{row.group}</Badge>
                     </TableCell>
-                    <TableCell className="py-2.5 text-muted-foreground">{subjectText(row.subject_type, row.subject_id)}</TableCell>
-                    <TableCell className="py-2.5 pr-3 text-muted-foreground">
+                    <TableCell className="hidden py-2.5 text-muted-foreground xl:table-cell">
+                      {subjectText(row.subject_type, row.subject_id)}
+                    </TableCell>
+                    <TableCell className="hidden py-2.5 pr-3 text-muted-foreground xl:table-cell">
                       <ChevronRightIcon className="size-4" />
                     </TableCell>
                   </TableRow>

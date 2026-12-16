@@ -10,7 +10,8 @@ const dateTime = new Intl.DateTimeFormat("id-ID", {
 });
 
 export function formatDateTime(iso: string): string {
-  return dateTime.format(new Date(iso));
+  // id-ID memakai titik pada jam; samakan dengan kolom tabel (titik dua).
+  return dateTime.format(new Date(iso)).replace(/(\d{2})\.(\d{2})\.(\d{2})$/, "$1:$2:$3");
 }
 
 export function formatDate(iso: string): string {
