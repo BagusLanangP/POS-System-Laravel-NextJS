@@ -41,18 +41,19 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
   }
 
   // Lebar kolom tetap (table-fixed, diatur di <th>), supaya judul dan isi selalu sejajar dan
-  // kolom tidak bergeser saat nama barang panjang atau harga promo muncul.
-  const cell = "px-3 py-2.5";
+  // kolom tidak bergeser saat nama barang panjang atau harga promo muncul. Semua kolom rata
+  // kiri dan dipisah garis, seperti lembar kerja.
+  const cell = "border-r px-3 py-2.5 text-left last:border-r-0";
   return (
     <table className="w-full min-w-[560px] table-fixed text-base">
       <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground">
-        <tr className="border-b [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
-          <th className="hidden w-12 text-left xl:table-cell">#</th>
-          <th className="hidden w-32 text-left lg:table-cell">Kode</th>
-          <th className="text-left">Barang</th>
-          <th className="w-32 text-right">Harga</th>
-          <th className="w-40 text-center">Qty</th>
-          <th className="w-36 text-right">Subtotal</th>
+        <tr className="border-b [&>th]:border-r [&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium [&>th:last-child]:border-r-0">
+          <th className="hidden w-12 xl:table-cell">#</th>
+          <th className="hidden w-32 lg:table-cell">Kode</th>
+          <th>Barang</th>
+          <th className="w-32">Harga</th>
+          <th className="w-40">Qty</th>
+          <th className="w-36">Subtotal</th>
           <th className="w-14">
             <span className="sr-only">Hapus</span>
           </th>
@@ -85,7 +86,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
               {/* Layar sempit: kolom Kode disembunyikan, kode pindah ke bawah nama. */}
               <div className="truncate font-mono text-xs text-muted-foreground lg:hidden">{item.sku}</div>
             </td>
-            <td className={cn(cell, "text-right tabular-nums")}>
+            <td className={cn(cell, "tabular-nums")}>
               {item.discount ? (
                 <>
                   <div className="text-sm text-muted-foreground line-through">{formatRupiah(item.price)}</div>
@@ -96,7 +97,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
               )}
             </td>
             <td className={cell}>
-              <div className="flex items-center justify-center gap-1">
+              <div className="flex items-center gap-1">
                 <Button
                   variant="outline"
                   size="icon"
@@ -135,10 +136,10 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 </Button>
               </div>
             </td>
-            <td className={cn(cell, "text-right font-semibold tabular-nums")}>
+            <td className={cn(cell, "font-semibold tabular-nums")}>
               {formatRupiah((item.price - (item.discount ?? 0)) * item.qty)}
             </td>
-            <td className={cn(cell, "px-1 text-center")}>
+            <td className={cn(cell, "px-2")}>
               <Button
                 variant="ghost"
                 size="icon"
