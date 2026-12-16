@@ -40,16 +40,22 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
     );
   }
 
+  // Lebar kolom tetap (table-fixed, diatur di <th>), supaya judul dan isi selalu sejajar dan
+  // kolom tidak bergeser saat nama barang panjang atau harga promo muncul.
+  const cell = "px-3 py-2.5";
   return (
-    <table className="w-full min-w-[400px] text-base">
-      <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground [&_th]:py-2">
-        <tr className="border-b">
-          <th className="hidden w-10 px-2 py-2.5 xl:px-3 text-left font-medium xl:table-cell">#</th>
-          <th className="px-2 py-2.5 xl:px-3 text-left font-medium">Barang</th>
-          <th className="px-2 py-2.5 xl:px-3 text-right font-medium">Harga</th>
-          <th className="px-2 py-2.5 xl:px-3 text-center font-medium">Qty</th>
-          <th className="px-2 py-2.5 xl:px-3 text-right font-medium">Subtotal</th>
-          <th className="w-10 px-2 py-2.5 xl:px-3" />
+    <table className="w-full min-w-[560px] table-fixed text-base">
+      <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground">
+        <tr className="border-b [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
+          <th className="hidden w-12 text-left xl:table-cell">#</th>
+          <th className="hidden w-32 text-left lg:table-cell">Kode</th>
+          <th className="text-left">Barang</th>
+          <th className="w-32 text-right">Harga</th>
+          <th className="w-40 text-center">Qty</th>
+          <th className="w-36 text-right">Subtotal</th>
+          <th className="w-14">
+            <span className="sr-only">Hapus</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -63,17 +69,23 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
             data-selected={item.productId === selectedId || undefined}
             onClick={(e) => onSelect(item.productId, !(e.target as HTMLElement).closest("input"))}
             className={cn(
-              "cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/50",
+              "cursor-pointer border-b align-middle transition-colors last:border-0 hover:bg-muted/50",
               item.productId === selectedId &&
                 "bg-highlight/10 shadow-[inset_3px_0_0_var(--color-highlight)] hover:bg-highlight/15",
             )}
           >
-            <td className="hidden px-2 py-2.5 xl:px-3 text-muted-foreground tabular-nums xl:table-cell">{index + 1}</td>
-            <td className="px-2 py-2.5 xl:px-3">
-              <div className="leading-snug font-medium">{item.name}</div>
-              <div className="text-xs text-muted-foreground">{item.sku}</div>
+            <td className={cn(cell, "hidden text-muted-foreground tabular-nums xl:table-cell")}>{index + 1}</td>
+            <td className={cn(cell, "hidden truncate font-mono text-sm text-muted-foreground lg:table-cell")} title={item.sku}>
+              {item.sku}
             </td>
-            <td className="px-2 py-2.5 xl:px-3 text-right tabular-nums">
+            <td className={cell}>
+              <div className="truncate font-medium" title={item.name}>
+                {item.name}
+              </div>
+              {/* Layar sempit: kolom Kode disembunyikan, kode pindah ke bawah nama. */}
+              <div className="truncate font-mono text-xs text-muted-foreground lg:hidden">{item.sku}</div>
+            </td>
+            <td className={cn(cell, "text-right tabular-nums")}>
               {item.discount ? (
                 <>
                   <div className="text-sm text-muted-foreground line-through">{formatRupiah(item.price)}</div>
@@ -83,11 +95,11 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 formatRupiah(item.price)
               )}
             </td>
-            <td className="px-2 py-2.5 xl:px-3">
+            <td className={cell}>
               <div className="flex items-center justify-center gap-1">
                 <Button
                   variant="outline"
-                  size="icon-sm"
+                  size="icon"
                   aria-label={`Kurangi ${item.name}`}
                   tabIndex={-1}
                   onClick={() => onQtyChange(item.productId, item.qty - 1)}
@@ -97,7 +109,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 <Input
                   aria-label={`Jumlah ${item.name}`}
                   inputMode="numeric"
-                  className="h-8 w-14 px-1 text-center text-base tabular-nums"
+                  className="h-8 w-14 px-1 text-center text-base tabular-nums md:text-base"
                   value={item.qty}
                   // Pilih seluruh angka saat diklik, supaya angka baru menggantikan yang lama.
                   // preventDefault di mouseup mencegah browser membatalkan pilihan itu.
@@ -114,7 +126,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 />
                 <Button
                   variant="outline"
-                  size="icon-sm"
+                  size="icon"
                   aria-label={`Tambah ${item.name}`}
                   tabIndex={-1}
                   onClick={() => onQtyChange(item.productId, item.qty + 1)}
@@ -123,13 +135,13 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 </Button>
               </div>
             </td>
-            <td className="px-2 py-2.5 xl:px-3 text-right font-semibold tabular-nums">
+            <td className={cn(cell, "text-right font-semibold tabular-nums")}>
               {formatRupiah((item.price - (item.discount ?? 0)) * item.qty)}
             </td>
-            <td className="px-2 py-2.5 xl:px-3">
+            <td className={cn(cell, "px-1 text-center")}>
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 aria-label={`Hapus ${item.name}`}
                 tabIndex={-1}
                 className="text-muted-foreground hover:text-destructive"
