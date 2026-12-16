@@ -17,7 +17,10 @@ use Illuminate\Support\Facades\DB;
  */
 class ProductBarcodeService
 {
-    public function __construct(private readonly ProductRepositoryInterface $products) {}
+    public function __construct(
+        private readonly ProductRepositoryInterface $products,
+        private readonly AuditService $audit,
+    ) {}
 
     public function assertAvailable(string $barcode): void
     {
@@ -47,7 +50,15 @@ class ProductBarcodeService
                     $this->products->clearPrimaryBarcode($product);
                 }
 
-                return $this->products->addBarcode($product, $barcode, $isPrimary || ! $hasPrimary);
+                $created = $this->products->addBarcode($product, $barcode, $isPrimary || ! $hasPrimary);
+
+                $this->audit->record('barcode.added', $created, [
+                    'product_id' => $product->id,
+                    'barcode' => $created->barcode,
+                    'is_primary' => (bool) $created->is_primary,
+                ]);
+
+                return $created;
             });
         } catch (QueryException $e) {
             if (QueryErrors::isUniqueViolation($e, 'product_barcodes_barcode_unique')) {
@@ -67,6 +78,11 @@ class ProductBarcodeService
             if (! $barcode->is_primary) {
                 $this->products->clearPrimaryBarcode($barcode->product);
                 $this->products->markPrimary($barcode);
+
+                $this->audit->record('barcode.primary_changed', $barcode, [
+                    'product_id' => $barcode->product_id,
+                    'barcode' => $barcode->barcode,
+                ]);
             }
 
             return $barcode;
@@ -82,6 +98,12 @@ class ProductBarcodeService
             $barcode->refresh();
             $wasPrimary = $barcode->is_primary;
             $barcode->delete();
+
+            $this->audit->record('barcode.deleted', $barcode, [
+                'product_id' => $product->id,
+                'barcode' => $barcode->barcode,
+                'was_primary' => (bool) $wasPrimary,
+            ]);
 
             if ($wasPrimary) {
                 $this->products->promoteOldestBarcode($product);
