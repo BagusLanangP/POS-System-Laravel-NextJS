@@ -17,6 +17,7 @@ final class AuditActions
         return [
             'sale.created' => ['label' => 'Penjualan dibuat', 'group' => 'Penjualan'],
             'sale.voided' => ['label' => 'Penjualan dibatalkan (void)', 'group' => 'Penjualan'],
+            'sale.cancelled' => ['label' => 'Transaksi dibatalkan sebelum bayar', 'group' => 'Penjualan'],
             'void.pin_failed' => ['label' => 'PIN void salah', 'group' => 'Keamanan'],
 
             'shift.opened' => ['label' => 'Shift dibuka', 'group' => 'Shift'],

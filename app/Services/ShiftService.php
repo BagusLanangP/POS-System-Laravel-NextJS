@@ -8,6 +8,7 @@ use App\Exceptions\ShiftAlreadyOpenException;
 use App\Exceptions\ShiftNotOpenException;
 use App\Models\Shift;
 use App\Models\User;
+use App\Repositories\Contracts\CartRemovalRepositoryInterface;
 use App\Repositories\Contracts\ShiftRepositoryInterface;
 use App\Support\QueryErrors;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -23,6 +24,7 @@ class ShiftService
     public function __construct(
         private readonly ShiftRepositoryInterface $shifts,
         private readonly AuditService $audit,
+        private readonly CartRemovalRepositoryInterface $removals,
     ) {}
 
     public function current(User $user): ?Shift
@@ -41,7 +43,7 @@ class ShiftService
     }
 
     /**
-     * @return array{shift: Shift, sales_count: int, totals_by_method: array<string, int>, cash_in: int, change_out: int}
+     * @return array{shift: Shift, sales_count: int, void_count: int, totals_by_method: array<string, int>, cash_in: int, change_out: int, removal_count: int, cancel_count: int, removal_total: int}
      */
     public function summary(Shift $shift): array
     {
@@ -54,6 +56,8 @@ class ShiftService
             'totals_by_method' => $totals['totals_by_method'],
             'cash_in' => $totals['totals_by_method'][PaymentMethod::Cash->value],
             'change_out' => $totals['change_out'],
+            // Barang dihapus dari keranjang sebelum dibayar (lihat CartRemovalService).
+            ...$this->removals->totalsForShift($shift->id),
         ];
     }
 

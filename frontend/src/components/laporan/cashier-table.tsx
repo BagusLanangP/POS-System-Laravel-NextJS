@@ -15,7 +15,40 @@ function Difference({ value }: { value: number | null }) {
 
 const money = "text-right tabular-nums";
 
-export function CashierTable({ rows }: { rows: CashierReportRow[] }) {
+/**
+ * Nilai barang dihapus di atas persentase ini dari omzet bersih diberi tanda.
+ * Patokan awal; sesuaikan setelah ada data beberapa minggu dari toko.
+ */
+const REMOVAL_WARN_RATIO = 0.05;
+
+function Removals({ row, onShow }: { row: CashierReportRow; onShow: () => void }) {
+  if (row.removal_count === 0 && row.cancel_count === 0) return <span>0</span>;
+  const warn = row.removal_total > 0 && row.removal_total > row.net_total * REMOVAL_WARN_RATIO;
+  return (
+    <button
+      type="button"
+      onClick={onShow}
+      className="inline-flex flex-col items-end gap-0.5 rounded-md px-1 text-right underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      title="Lihat rincian"
+    >
+      <span className={warn ? "font-medium text-destructive" : undefined}>
+        {warn && "⚠ "}
+        {formatNumber(row.removal_count)}× · {formatRupiah(row.removal_total)}
+      </span>
+      {row.cancel_count > 0 && (
+        <span className="text-xs text-muted-foreground">{formatNumber(row.cancel_count)} transaksi dibatalkan</span>
+      )}
+    </button>
+  );
+}
+
+export function CashierTable({
+  rows,
+  onShowRemovals,
+}: {
+  rows: CashierReportRow[];
+  onShowRemovals: (cashier: CashierReportRow["cashier"]) => void;
+}) {
   return (
     <Table>
       <TableHeader>
@@ -28,6 +61,7 @@ export function CashierTable({ rows }: { rows: CashierReportRow[] }) {
           <TableHead className="text-right">QRIS</TableHead>
           <TableHead className="text-right">EDC</TableHead>
           <TableHead className="text-right">Void</TableHead>
+          <TableHead className="text-right">Dihapus</TableHead>
           <TableHead className="text-right">Shift</TableHead>
           <TableHead className="text-right">Omzet kotor</TableHead>
           <TableHead className="text-right">Diskon</TableHead>
@@ -37,7 +71,7 @@ export function CashierTable({ rows }: { rows: CashierReportRow[] }) {
       <TableBody>
         {rows.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={12} className="h-24 text-center text-muted-foreground">
+            <TableCell colSpan={13} className="h-24 text-center text-muted-foreground">
               Tidak ada transaksi atau shift pada tanggal ini.
             </TableCell>
           </TableRow>
@@ -63,6 +97,9 @@ export function CashierTable({ rows }: { rows: CashierReportRow[] }) {
               <TableCell className={money}>{formatRupiah(row.edc_total)}</TableCell>
               <TableCell className={money}>
                 {row.void_count === 0 ? "0" : `${formatNumber(row.void_count)} · ${formatRupiah(row.void_total)}`}
+              </TableCell>
+              <TableCell className={money}>
+                <Removals row={row} onShow={() => onShowRemovals(row.cashier)} />
               </TableCell>
               <TableCell className={money}>{formatNumber(row.shift_count)}</TableCell>
               <TableCell className={money}>{formatRupiah(row.gross_total)}</TableCell>

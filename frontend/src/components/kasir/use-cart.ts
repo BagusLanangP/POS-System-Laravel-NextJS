@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useReducer } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import type { LookupResult } from "@/lib/api";
 
 export interface CartItem {
@@ -32,7 +32,8 @@ type Action =
   | { type: "moveSelection"; delta: number }
   | { type: "adjustSelectedQty"; delta: number }
   | { type: "removeSelected" }
-  | { type: "clear" };
+  | { type: "clear" }
+  | { type: "load"; items: CartItem[] };
 
 export const MAX_QTY = 9999;
 
@@ -115,24 +116,126 @@ function reducer(state: CartState, action: Action): CartState {
       return state.selectedId === null ? state : withoutItem(state, state.selectedId);
     case "clear":
       return { items: [], selectedId: null };
+    case "load":
+      return { items: action.items, selectedId: action.items.at(-1)?.productId ?? null };
   }
 }
 
-/** `initialItems`: keranjang yang dipulihkan dari checkout tertunda setelah refresh. */
-export function useCart(initialItems: CartItem[] = []) {
+/** Barang yang berkurang dari keranjang oleh kasir (hapus baris atau kurangi qty). */
+export interface CartReduction {
+  productId: number;
+  qty: number;
+  kind: "line_removed" | "qty_reduced";
+}
+
+/** Bandingkan isi keranjang sebelum dan sesudah: baris yang hilang atau qty yang turun. */
+export function diffReductions(before: CartItem[], after: CartItem[]): CartReduction[] {
+  const next = new Map(after.map((item) => [item.productId, item.qty]));
+  const reductions: CartReduction[] = [];
+  for (const item of before) {
+    const qty = next.get(item.productId);
+    if (qty === undefined) reductions.push({ productId: item.productId, qty: item.qty, kind: "line_removed" });
+    else if (qty < item.qty) reductions.push({ productId: item.productId, qty: item.qty - qty, kind: "qty_reduced" });
+  }
+  return reductions;
+}
+
+/**
+ * `initialItems`: keranjang yang dipulihkan dari checkout tertunda setelah refresh.
+ * `onReduced`: dipanggil setiap kasir menghapus baris atau mengurangi qty. Tidak
+ * dipanggil untuk `clear` dan `load` (sudah dibayar, ditahan, atau dibatalkan;
+ * pemanggil mencatat pembatalan sendiri).
+ */
+export function useCart(initialItems: CartItem[] = [], onReduced?: (reductions: CartReduction[]) => void) {
   const [state, dispatch] = useReducer(reducer, {
     items: initialItems,
     selectedId: initialItems.at(-1)?.productId ?? null,
   });
 
+  const onReducedRef = useRef(onReduced);
+  const itemsRef = useRef(state.items);
+  const previous = useRef(state.items);
+  const skipNextDiff = useRef(false);
+  // Qty yang sedang diketik di kotak jumlah: angka antara (4 → "1" → "12") tidak
+  // boleh tercatat sebagai pengurangan. Qty awal disimpan, dan selisih bersihnya
+  // baru dihitung setelah kasir berhenti mengetik.
+  const typing = useRef(new Map<number, number>());
+  const typingTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    onReducedRef.current = onReduced;
+    itemsRef.current = state.items;
+  });
+
+  const endTyping = useCallback(() => {
+    window.clearTimeout(typingTimer.current);
+    const reductions: CartReduction[] = [];
+    for (const [productId, original] of typing.current) {
+      const current = itemsRef.current.find((item) => item.productId === productId)?.qty;
+      if (current !== undefined && current < original) {
+        reductions.push({ productId, qty: original - current, kind: "qty_reduced" });
+      }
+    }
+    typing.current.clear();
+    if (reductions.length > 0) onReducedRef.current?.(reductions);
+  }, []);
+
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = state.items;
+    if (skipNextDiff.current) {
+      skipNextDiff.current = false;
+      return;
+    }
+    const reductions: CartReduction[] = [];
+    for (const reduction of diffReductions(before, state.items)) {
+      const original = typing.current.get(reduction.productId);
+      if (original === undefined) {
+        reductions.push(reduction);
+      } else if (reduction.kind === "line_removed") {
+        // Baris yang sedang diketik lalu dihapus: catat dari qty sebelum diketik.
+        typing.current.delete(reduction.productId);
+        reductions.push({ ...reduction, qty: original });
+      }
+    }
+    if (reductions.length > 0) onReducedRef.current?.(reductions);
+  }, [state.items]);
+
+  useEffect(() => endTyping, [endTyping]);
+
   const add = useCallback((product: LookupResult, qty = 1) => dispatch({ type: "add", product, qty }), []);
-  const setQty = useCallback((productId: number, qty: number) => dispatch({ type: "setQty", productId, qty }), []);
+  /** `typing`: perubahan dari kotak jumlah yang sedang diketik (lihat `typing` di atas). */
+  const setQty = useCallback(
+    (productId: number, qty: number, typed = false) => {
+      if (typed) {
+        if (!typing.current.has(productId)) {
+          const current = itemsRef.current.find((item) => item.productId === productId)?.qty;
+          if (current !== undefined) typing.current.set(productId, current);
+        }
+        window.clearTimeout(typingTimer.current);
+        typingTimer.current = window.setTimeout(endTyping, 1500);
+      }
+      dispatch({ type: "setQty", productId, qty });
+    },
+    [endTyping],
+  );
   const remove = useCallback((productId: number) => dispatch({ type: "remove", productId }), []);
   const select = useCallback((productId: number) => dispatch({ type: "select", productId }), []);
   const moveSelection = useCallback((delta: number) => dispatch({ type: "moveSelection", delta }), []);
   const adjustSelectedQty = useCallback((delta: number) => dispatch({ type: "adjustSelectedQty", delta }), []);
   const removeSelected = useCallback(() => dispatch({ type: "removeSelected" }), []);
-  const clear = useCallback(() => dispatch({ type: "clear" }), []);
+  const clear = useCallback(() => {
+    endTyping();
+    skipNextDiff.current = true;
+    dispatch({ type: "clear" });
+  }, [endTyping]);
+  const load = useCallback(
+    (items: CartItem[]) => {
+      endTyping();
+      skipNextDiff.current = true;
+      dispatch({ type: "load", items });
+    },
+    [endTyping],
+  );
 
   const totals = useMemo(() => {
     const subtotal = state.items.reduce((sum, item) => sum + item.price * item.qty, 0);
@@ -162,5 +265,6 @@ export function useCart(initialItems: CartItem[] = []) {
     adjustSelectedQty,
     removeSelected,
     clear,
+    load,
   };
 }

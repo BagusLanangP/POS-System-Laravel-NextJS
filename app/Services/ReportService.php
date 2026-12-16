@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\CartRemoval;
 use App\Models\Outlet;
 use App\Models\User;
+use App\Repositories\Contracts\CartRemovalRepositoryInterface;
 use App\Repositories\Contracts\ReportRepositoryInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -20,7 +22,10 @@ class ReportService
         'cash_net', 'qris_total', 'edc_total', 'void_count', 'void_total',
     ];
 
-    public function __construct(private readonly ReportRepositoryInterface $reports) {}
+    public function __construct(
+        private readonly ReportRepositoryInterface $reports,
+        private readonly CartRemovalRepositoryInterface $removals,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -45,15 +50,17 @@ class ReportService
 
         $sales = $this->reports->salesByCashier($outlet->id, $date);
         $shifts = $this->reports->shiftsByCashier($outlet->id, $from->copy()->utc(), $from->copy()->addDay()->utc());
+        $removals = $this->removals->totalsByCashier($outlet->id, $date);
 
-        // Kasir muncul kalau punya transaksi atau membuka shift pada tanggal itu.
+        // Kasir muncul kalau punya transaksi, membuka shift, atau menghapus barang pada tanggal itu.
         $cashiers = User::query()
-            ->whereKey($sales->keys()->merge($shifts->keys())->unique()->values())
+            ->whereKey($sales->keys()->merge($shifts->keys())->merge($removals->keys())->unique()->values())
             ->orderBy('name')
             ->orderBy('id')
             ->get()
-            ->map(function (User $cashier) use ($sales, $shifts): array {
+            ->map(function (User $cashier) use ($sales, $shifts, $removals): array {
                 $shift = $shifts->get($cashier->id);
+                $removal = $removals->get($cashier->id);
 
                 return [
                     'cashier' => $cashier->only(['id', 'name', 'username']),
@@ -61,11 +68,41 @@ class ReportService
                     'shift_count' => (int) ($shift->shift_count ?? 0),
                     'open_shift_count' => (int) ($shift->open_shift_count ?? 0),
                     'cash_difference' => isset($shift->cash_difference) ? (int) $shift->cash_difference : null,
+                    'removal_count' => (int) ($removal->removal_count ?? 0),
+                    'cancel_count' => (int) ($removal->cancel_count ?? 0),
+                    'removal_total' => (int) ($removal->removal_total ?? 0),
                 ];
             })
             ->all();
 
         return [...$this->header($outlet, $date), 'cashiers' => $cashiers];
+    }
+
+    /**
+     * Rincian barang yang dihapus dari keranjang sebelum dibayar.
+     *
+     * @return array<string, mixed>
+     */
+    public function cartRemovals(Outlet $outlet, ?string $date, ?int $cashierId): array
+    {
+        $date ??= $this->today($outlet);
+
+        $items = $this->removals->listForDate($outlet->id, $date, $cashierId)->map(fn (CartRemoval $row): array => [
+            'id' => $row->id,
+            'occurred_at' => $row->occurred_at->toIso8601String(),
+            'shift_id' => $row->shift_id,
+            'cashier' => $row->cashier?->only(['id', 'name', 'username']),
+            'product' => $row->product?->only(['id', 'sku', 'name']),
+            'kind' => $row->kind->value,
+            'batch_uuid' => $row->batch_uuid,
+            'reason' => $row->reason?->value,
+            'qty' => $row->qty,
+            'unit_price' => $row->unit_price,
+            'unit_discount' => $row->unit_discount,
+            'line_value' => $row->line_value,
+        ])->all();
+
+        return [...$this->header($outlet, $date), 'items' => $items];
     }
 
     private function today(Outlet $outlet): string
