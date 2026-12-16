@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * Pembersihan log oleh owner (ADR-0008): PIN → arsip CSV → hapus lewat
+ * Pembersihan log oleh owner (ADR-0009): PIN → arsip CSV → hapus lewat
  * fungsi database purge_audit_logs (lantai umur ditegakkan di sana) →
  * catat audit.purged. Tidak ada jalan menghapus satu baris tertentu.
  */

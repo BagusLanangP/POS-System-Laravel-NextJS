@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     /**
-     * Pembersihan log yang terkontrol (ADR-0008).
+     * Pembersihan log yang terkontrol (ADR-0009).
      *
      * - UPDATE selalu ditolak.
      * - DELETE hanya lolos bila flag transaksi app.audit_purge = 'on' DAN baris
