@@ -15,6 +15,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Zona waktu batas tanggal filter log
+    |--------------------------------------------------------------------------
+    |
+    | Tanggal "dari/sampai" di halaman log diartikan menurut zona waktu toko,
+    | bukan UTC (zona waktu aplikasi).
+    |
+    */
+    'timezone' => env('AUDIT_TIMEZONE', 'Asia/Makassar'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Batas baris per unduhan CSV
     |--------------------------------------------------------------------------
     */

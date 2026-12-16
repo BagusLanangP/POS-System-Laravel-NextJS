@@ -43,6 +43,7 @@ class AuditPurgeService
      */
     public function preview(CarbonImmutable $before): array
     {
+        $before = $before->utc();
         $query = AuditLog::query()->where('created_at', '<', $before);
 
         return [
@@ -57,6 +58,7 @@ class AuditPurgeService
      */
     public function purge(User $owner, CarbonImmutable $before, string $pin): array
     {
+        $before = $before->utc();
         $this->assertPin($owner, $pin);
 
         if ($before->greaterThan(CarbonImmutable::now()->subDays($this->minDays()))) {
@@ -72,7 +74,7 @@ class AuditPurgeService
             $deleted = DB::transaction(function () use ($owner, $before, $archived, $relativePath, $sha256): int {
                 $deleted = (int) DB::selectOne(
                     'select purge_audit_logs(?, ?) as deleted',
-                    [$before->toDateTimeString(), $this->minDays()],
+                    [$before->utc()->toDateTimeString(), $this->minDays()],
                 )->deleted;
 
                 if ($deleted !== $archived) {
