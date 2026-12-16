@@ -48,8 +48,8 @@ class AuditPurgeService
 
         return [
             'count' => $query->count(),
-            'oldest_at' => $query->min('created_at'),
-            'newest_at' => $query->max('created_at'),
+            'oldest_at' => self::iso($query->min('created_at')),
+            'newest_at' => self::iso($query->max('created_at')),
         ];
     }
 
@@ -158,5 +158,10 @@ class AuditPurgeService
         static $hash = null;
 
         return $hash ??= Hash::make('audit-purge-dummy');
+    }
+
+    private static function iso(mixed $value): ?string
+    {
+        return $value === null ? null : CarbonImmutable::parse($value, 'UTC')->toIso8601String();
     }
 }

@@ -198,3 +198,15 @@ it('returns 422 when the export exceeds the row limit', function () {
 
     expect(AuditLog::query()->where('action', 'audit.exported')->exists())->toBeFalse();
 });
+
+it('neutralises spreadsheet formulas in csv cells', function () {
+    actingAsRole(Role::Admin);
+    seedLog(['subject_type' => '=HYPERLINK("http://evil","x")', 'subject_id' => 1]);
+    seedLog(['subject_type' => '@SUM(1)', 'subject_id' => 2]);
+    seedLog(['subject_type' => '-2+3', 'subject_id' => 3]);
+
+    $csv = $this->get('/api/v1/audit-logs/export')->assertOk()->streamedContent();
+
+    expect($csv)->toContain("'=HYPERLINK")->toContain("'@SUM(1)#2")->toContain("'-2+3#3")
+        ->not->toContain(',=HYPERLINK')->not->toContain(',@SUM')->not->toContain(',-2+3');
+});

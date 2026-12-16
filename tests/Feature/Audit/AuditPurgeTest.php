@@ -205,6 +205,6 @@ it('previews the number of purgeable rows', function () {
     $preview = app(AuditPurgeService::class)->preview(cutoff(31));
 
     expect($preview['count'])->toBe(2)
-        ->and($preview['oldest_at'])->not->toBeNull()
-        ->and($preview['newest_at'])->not->toBeNull();
+        ->and($preview['oldest_at'])->toMatch('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/')
+        ->and($preview['newest_at'])->toMatch('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/');
 });

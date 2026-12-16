@@ -26,7 +26,7 @@ final class AuditCsvWriter
      */
     public static function writeRow($stream, AuditLog $log): void
     {
-        fputcsv($stream, [
+        fputcsv($stream, array_map(self::safe(...), [
             $log->created_at->toIso8601String(),
             $log->user?->username ?? 'sistem',
             $log->action,
@@ -34,6 +34,16 @@ final class AuditCsvWriter
             $log->subject_type !== null ? $log->subject_type.'#'.$log->subject_id : '',
             $log->ip ?? '',
             $log->payload !== null ? json_encode($log->payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '',
-        ], ',', '"', '');
+        ]), ',', '"', '');
+    }
+
+    /**
+     * Cegah formula injection: sel yang diawali = + - @ (atau tab/CR) dibaca
+     * Excel sebagai rumus. Sebagian isi log dikendalikan pihak lain (mis.
+     * username yang dicoba saat login gagal), jadi diberi awalan apostrof.
+     */
+    private static function safe(string $value): string
+    {
+        return $value !== '' && str_contains("=+-@\t\r", $value[0]) ? "'".$value : $value;
     }
 }
