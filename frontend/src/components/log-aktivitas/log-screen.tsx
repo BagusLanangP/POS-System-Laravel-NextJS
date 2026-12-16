@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DownloadIcon, Loader2Icon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, DownloadIcon, InboxIcon, Loader2Icon, RotateCcwIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { LogDetailSheet } from "@/components/log-aktivitas/log-detail-sheet";
 import { PurgeDialog } from "@/components/log-aktivitas/purge-dialog";
@@ -21,7 +21,8 @@ import {
   type User,
 } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
-import { actorName, formatDateTime, subjectText } from "./log-format";
+import { cn } from "@/lib/utils";
+import { actorName, formatDate, formatTime, subjectText } from "./log-format";
 
 const PER_PAGE = 25;
 
@@ -43,6 +44,17 @@ function daysAgo(days: number): string {
   const date = new Date();
   date.setDate(date.getDate() - days);
   return toDateInput(date);
+}
+
+function FilterField({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="text-xs font-medium text-muted-foreground">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
 }
 
 export function LogScreen({ canPurge }: { canPurge: boolean }) {
@@ -128,93 +140,131 @@ export function LogScreen({ canPurge }: { canPurge: boolean }) {
     }
   }
 
+  const isDefaultFilter = from === daysAgo(30) && !to && !userId && !group && !search;
+
+  function resetFilters() {
+    setFrom(daysAgo(30));
+    setTo("");
+    setUserId("");
+    setGroup("");
+    setSearch("");
+    setPage(1);
+  }
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Dari tanggal
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full sm:max-w-sm">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-label="Cari log"
+            placeholder="Cari pelaku atau isi log…"
+            className="pl-8"
+            value={search}
+            onChange={(e) => filterChange(() => setSearch(e.target.value))}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" disabled={downloading} onClick={() => void download()}>
+            {downloading ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
+            Unduh CSV
+          </Button>
+          {canPurge && (
+            <Button variant="outline" onClick={() => setPurgeOpen(true)}>
+              <Trash2Icon />
+              Bersihkan log…
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr_1.3fr_auto] lg:items-end">
+        <FilterField label="Dari tanggal" htmlFor="log-from">
+          <Input
+            id="log-from"
             type="date"
-            aria-label="Dari tanggal"
             value={from}
             max={to || undefined}
             onChange={(e) => filterChange(() => setFrom(e.target.value))}
           />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Sampai tanggal
+        </FilterField>
+        <FilterField label="Sampai tanggal" htmlFor="log-to">
           <Input
+            id="log-to"
             type="date"
-            aria-label="Sampai tanggal"
             value={to}
             min={from || undefined}
             onChange={(e) => filterChange(() => setTo(e.target.value))}
           />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Pelaku
-          <NativeSelect aria-label="Pelaku" value={userId} onChange={(e) => filterChange(() => setUserId(e.target.value))}>
-            <option value="">Semua</option>
+        </FilterField>
+        <FilterField label="Pelaku" htmlFor="log-user">
+          <NativeSelect
+            id="log-user"
+            className="w-full"
+            value={userId}
+            onChange={(e) => filterChange(() => setUserId(e.target.value))}
+          >
+            <option value="">Semua pelaku</option>
             {users.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name} ({u.username})
               </option>
             ))}
           </NativeSelect>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Jenis
-          <NativeSelect aria-label="Jenis aktivitas" value={group} onChange={(e) => filterChange(() => setGroup(e.target.value))}>
-            <option value="">Semua</option>
+        </FilterField>
+        <FilterField label="Jenis aktivitas" htmlFor="log-group">
+          <NativeSelect
+            id="log-group"
+            className="w-full"
+            value={group}
+            onChange={(e) => filterChange(() => setGroup(e.target.value))}
+          >
+            <option value="">Semua jenis</option>
             {groups.map((g) => (
               <option key={g} value={g}>
                 {g}
               </option>
             ))}
           </NativeSelect>
-        </label>
-        <Input
-          aria-label="Cari log"
-          placeholder="Cari pelaku atau isi log…"
-          className="min-w-48 flex-1"
-          value={search}
-          onChange={(e) => filterChange(() => setSearch(e.target.value))}
-        />
-        <Button variant="outline" disabled={downloading} onClick={() => void download()}>
-          {downloading ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-          Unduh CSV
+        </FilterField>
+        <Button variant="ghost" disabled={isDefaultFilter} onClick={resetFilters} className="sm:justify-self-start">
+          <RotateCcwIcon />
+          Atur ulang
         </Button>
-        {canPurge && (
-          <Button variant="outline" onClick={() => setPurgeOpen(true)}>
-            <Trash2Icon />
-            Bersihkan log…
-          </Button>
-        )}
       </div>
 
       {list.error && !loading ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border p-6 text-sm">
+        <div className="flex flex-col items-center gap-2 rounded-lg border p-8 text-sm">
           <p className="text-destructive">{list.error}</p>
           <Button variant="outline" size="sm" onClick={reload}>
             Coba lagi
           </Button>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
+        <div className="rounded-lg border">
           <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Waktu</TableHead>
+            <TableHeader className="bg-muted/40">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-44 pl-4">Waktu</TableHead>
                 <TableHead>Pelaku</TableHead>
                 <TableHead>Aktivitas</TableHead>
+                <TableHead>Jenis</TableHead>
                 <TableHead>Objek</TableHead>
+                <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {list.rows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                    {loading ? <Loader2Icon className="mx-auto size-5 animate-spin" /> : "Tidak ada log pada rentang ini."}
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={6} className="h-40 text-center text-muted-foreground">
+                    {loading ? (
+                      <Loader2Icon className="mx-auto size-5 animate-spin" />
+                    ) : (
+                      <div className="flex flex-col items-center gap-2">
+                        <InboxIcon className="size-6" />
+                        <span>Tidak ada log pada rentang ini.</span>
+                      </div>
+                    )}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -222,20 +272,29 @@ export function LogScreen({ canPurge }: { canPurge: boolean }) {
                   <TableRow
                     key={row.id}
                     tabIndex={0}
-                    className="cursor-pointer"
+                    className={cn("cursor-pointer", loading && "opacity-60")}
                     aria-label={`Lihat detail: ${row.label}`}
                     onClick={() => setSelected(row)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") setSelected(row);
                     }}
                   >
-                    <TableCell className="whitespace-nowrap tabular-nums">{formatDateTime(row.created_at)}</TableCell>
-                    <TableCell>{actorName(row.actor, row.action)}</TableCell>
-                    <TableCell>
-                      <span className="mr-2">{row.label}</span>
+                    <TableCell className="py-2.5 pl-4 whitespace-nowrap">
+                      <div className="tabular-nums">{formatDate(row.created_at)}</div>
+                      <div className="text-xs text-muted-foreground tabular-nums">{formatTime(row.created_at)}</div>
+                    </TableCell>
+                    <TableCell className="py-2.5">
+                      <div className="font-medium">{actorName(row.actor, row.action)}</div>
+                      {row.actor && <div className="text-xs text-muted-foreground">{row.actor.username}</div>}
+                    </TableCell>
+                    <TableCell className="py-2.5 font-medium">{row.label}</TableCell>
+                    <TableCell className="py-2.5">
                       <Badge variant={GROUP_VARIANT[row.group] ?? "outline"}>{row.group}</Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{subjectText(row.subject_type, row.subject_id)}</TableCell>
+                    <TableCell className="py-2.5 text-muted-foreground">{subjectText(row.subject_type, row.subject_id)}</TableCell>
+                    <TableCell className="py-2.5 pr-3 text-muted-foreground">
+                      <ChevronRightIcon className="size-4" />
+                    </TableCell>
                   </TableRow>
                 ))
               )}
@@ -244,10 +303,8 @@ export function LogScreen({ canPurge }: { canPurge: boolean }) {
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="text-muted-foreground">
-          {list.meta ? `${formatNumber(list.meta.total)} log` : ""}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span className="text-muted-foreground">{list.meta ? `${formatNumber(list.meta.total)} log` : ""}</span>
         {lastPage > 1 && (
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground">
