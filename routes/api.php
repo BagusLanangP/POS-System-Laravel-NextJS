@@ -67,6 +67,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
         Route::get('/audit-logs/actions', [AuditLogController::class, 'actions']);
         Route::get('/audit-logs/export', [AuditLogController::class, 'export']);
+        Route::get('/audit-logs/purgeable', [AuditLogController::class, 'purgeable']);
+        Route::post('/audit-logs/purge', [AuditLogController::class, 'purge'])->middleware('throttle:audit-purge');
 
         // Stok
         Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);
