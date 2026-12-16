@@ -3,7 +3,7 @@
 
 const TOKEN_KEY = "pos.token";
 
-export type Role = "admin" | "store_head" | "supervisor" | "cashier";
+export type Role = "owner" | "admin" | "store_head" | "supervisor" | "cashier";
 
 export interface Outlet {
   id: number;
@@ -310,6 +310,52 @@ export interface StockOpname {
   }[];
 }
 
+export interface AuditLogEntry {
+  id: number;
+  created_at: string;
+  /** null = sistem (backup) atau percobaan login tanpa akun. */
+  actor: { id: number; name: string; username: string } | null;
+  action: string;
+  label: string;
+  group: string;
+  subject_type: string | null;
+  subject_id: number | null;
+  ip: string | null;
+  payload: Record<string, unknown> | null;
+}
+
+export interface AuditAction {
+  code: string;
+  label: string;
+  group: string;
+}
+
+export interface AuditLogQuery {
+  /** YYYY-MM-DD, menurut zona waktu toko. Kosong = 30 hari terakhir. */
+  from?: string;
+  to?: string;
+  user_id?: number;
+  group?: string;
+  q?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export interface AuditPurgePreview {
+  count: number;
+  oldest_at: string | null;
+  newest_at: string | null;
+  min_days: number;
+  /** Tanggal batas terbaru yang masih boleh dibersihkan (YYYY-MM-DD). */
+  latest_allowed_before: string;
+}
+
+export interface AuditPurgeResult {
+  deleted: number;
+  archive_file: string;
+  archive_sha256: string;
+}
+
 export type StockListMeta = PageMeta & { total_stock_value?: number };
 
 export class ApiError extends Error {
@@ -433,6 +479,11 @@ export const api = {
     request<OutletReport>("GET", "/reports/daily-outlet", { query: { outlet_id: outletId, date } }),
   dailyCashierReport: (outletId: number, date?: string) =>
     request<CashierReport>("GET", "/reports/daily-cashier", { query: { outlet_id: outletId, date } }),
+  auditLogs: (query: AuditLogQuery) => request<AuditLogEntry[]>("GET", "/audit-logs", { query: { ...query } }),
+  auditActions: () => request<AuditAction[]>("GET", "/audit-logs/actions"),
+  auditPurgeable: (before: string) => request<AuditPurgePreview>("GET", "/audit-logs/purgeable", { query: { before } }),
+  purgeAuditLogs: (before: string, pin: string) =>
+    request<AuditPurgeResult>("POST", "/audit-logs/purge", { body: { before, pin } }),
   createProduct: (body: CreateProductBody) => request<Product>("POST", "/products", { body }),
   updateProduct: (id: number, body: UpdateProductBody) => request<Product>("PATCH", `/products/${id}`, { body }),
   addBarcode: (productId: number, barcode: string, isPrimary: boolean) =>
@@ -468,3 +519,40 @@ export const api = {
   createStockOpname: (outletId: number, body: { reason: string; items: { product_id: number; counted_qty: number }[] }) =>
     request<StockOpname>("POST", `/outlets/${outletId}/stock/opnames`, { body }),
 };
+
+/** Unduh log aktivitas sebagai CSV (butuh header Authorization, jadi tidak bisa lewat link biasa). */
+export async function downloadAuditCsv(query: AuditLogQuery): Promise<void> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (key === "page" || key === "per_page") continue;
+    if (value !== null && value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const qs = params.toString();
+
+  const headers: Record<string, string> = { Accept: "text/csv" };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1/audit-logs/export${qs ? `?${qs}` : ""}`, { headers });
+  } catch {
+    throw new ApiError("Tidak bisa terhubung ke server.", 0, "NETWORK_ERROR");
+  }
+
+  if (!response.ok) {
+    const json = await response.json().catch(() => null);
+    throw new ApiError(json?.message ?? "Gagal mengunduh log.", response.status, json?.error?.code ?? "HTTP_ERROR");
+  }
+
+  const blob = await response.blob();
+  const match = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "");
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = match?.[1] ?? "log-aktivitas.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

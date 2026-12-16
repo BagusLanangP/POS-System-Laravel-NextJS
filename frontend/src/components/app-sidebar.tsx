@@ -44,7 +44,7 @@ import type { Role } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { roleLabel } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
-import { canManageStock } from "@/lib/permissions";
+import { canManageStock, isAdminLevel } from "@/lib/permissions";
 
 interface NavEntry {
   title: string;
@@ -60,9 +60,9 @@ const kasirItem: NavEntry = { title: "Kasir", href: "/kasir", icon: ShoppingCart
 
 const otherItems: NavEntry[] = [
   // BP-11: laporan bukan untuk kasir.
-  { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: true, roles: ["admin", "store_head", "supervisor"] },
-  // Khusus admin (BP-12: audit log hanya dibaca admin). Halamannya menyusul.
-  { title: "Log aktivitas", href: "/log-aktivitas", icon: HistoryIcon, ready: false, roles: ["admin"] },
+  { title: "Laporan", href: "/laporan", icon: BarChart3Icon, ready: true, roles: ["owner", "admin", "store_head", "supervisor"] },
+  // BP-12: log aktivitas hanya untuk admin dan owner.
+  { title: "Log aktivitas", href: "/log-aktivitas", icon: HistoryIcon, ready: true, roles: ["owner", "admin"] },
 ];
 
 interface NavChild {
@@ -83,7 +83,6 @@ interface NavGroupSpec {
   children: NavChild[];
 }
 
-const isAdmin = (role: Role | undefined) => role === "admin";
 
 const produkGroup: NavGroupSpec = {
   id: "produk",
@@ -91,7 +90,7 @@ const produkGroup: NavGroupSpec = {
   icon: PackageIcon,
   basePath: "/produk",
   children: [
-    { title: "Daftar produk", href: "/produk", visible: isAdmin },
+    { title: "Daftar produk", href: "/produk", visible: isAdminLevel },
     { title: "Stok", href: "/produk/stok", visible: () => true },
     { title: "Barang masuk", href: "/produk/barang-masuk", visible: canManageStock },
     { title: "Stok opname", href: "/produk/opname", visible: canManageStock },
@@ -106,12 +105,12 @@ const pengaturanGroup: NavGroupSpec = {
   icon: SettingsIcon,
   basePath: "/pengaturan",
   children: [
-    { title: "Pengguna", href: "/pengaturan/pengguna", visible: isAdmin },
-    { title: "Peran", href: "/pengaturan/peran", visible: isAdmin, ready: false },
-    { title: "Hak akses", href: "/pengaturan/hak-akses", visible: isAdmin, ready: false },
-    { title: "Gerai", href: "/pengaturan/gerai", visible: isAdmin, ready: false },
-    { title: "Kategori produk", href: "/pengaturan/kategori", visible: isAdmin },
-    { title: "Struk & printer", href: "/pengaturan/struk", visible: isAdmin, ready: false },
+    { title: "Pengguna", href: "/pengaturan/pengguna", visible: isAdminLevel },
+    { title: "Peran", href: "/pengaturan/peran", visible: isAdminLevel, ready: false },
+    { title: "Hak akses", href: "/pengaturan/hak-akses", visible: isAdminLevel, ready: false },
+    { title: "Gerai", href: "/pengaturan/gerai", visible: isAdminLevel, ready: false },
+    { title: "Kategori produk", href: "/pengaturan/kategori", visible: isAdminLevel },
+    { title: "Struk & printer", href: "/pengaturan/struk", visible: isAdminLevel, ready: false },
   ],
 };
 

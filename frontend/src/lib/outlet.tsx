@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, type Outlet } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { isAdminLevel } from "@/lib/permissions";
 
 interface OutletContextValue {
   outlet: Outlet | null;
@@ -21,7 +22,7 @@ export function OutletProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [adminOutlet, setAdminOutlet] = useState<Outlet | null>(null);
   const [missing, setMissing] = useState(false);
-  const isAdmin = user?.role === "admin";
+  const isAdmin = isAdminLevel(user?.role);
 
   useEffect(() => {
     if (!isAdmin) return;

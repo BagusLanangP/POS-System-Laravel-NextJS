@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2Icon, PlusIcon } from "lucide-react";
+import { toast } from "sonner";
 import { UserSheet } from "@/components/pengguna/user-sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api, type Outlet, type PageMeta, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatNumber, roleLabel } from "@/lib/format";
+import { isAdminLevel } from "@/lib/permissions";
 
 const PER_PAGE = 25;
 
@@ -28,7 +30,7 @@ export default function PenggunaPage() {
           <ThemeToggle />
         </div>
       </header>
-      {user?.role === "admin" ? (
+      {isAdminLevel(user?.role) ? (
         <UserScreen />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
@@ -47,6 +49,7 @@ interface ListState {
 }
 
 function UserScreen() {
+  const { user: me } = useAuth();
   const [page, setPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
   const [outlets, setOutlets] = useState<Outlet[]>([]);
@@ -55,6 +58,10 @@ function UserScreen() {
   const [selected, setSelected] = useState<User | null>(null);
 
   function openSheet(target: User | null) {
+    if (target?.role === "owner" && me?.role !== "owner") {
+      toast.info("Akun owner hanya bisa diubah oleh owner.");
+      return;
+    }
     setSelected(target);
     setSheetOpen(true);
   }

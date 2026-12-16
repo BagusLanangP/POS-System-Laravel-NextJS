@@ -17,7 +17,7 @@ import { api, type PageMeta, type Promo, type PromoStatus } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatRupiah } from "@/lib/format";
 import { useOutlet } from "@/lib/outlet";
-import { canManageStock } from "@/lib/permissions";
+import { canManageStock, isAdminLevel } from "@/lib/permissions";
 
 const STATUS: Record<PromoStatus, { label: string; variant: "default" | "secondary" | "outline" }> = {
   running: { label: "Berjalan", variant: "default" },
@@ -40,7 +40,7 @@ export default function PromoPage() {
         </div>
       </header>
       {canManageStock(user?.role) ? (
-        <PromoScreen isAdmin={user?.role === "admin"} />
+        <PromoScreen isAdmin={isAdminLevel(user?.role)} />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-muted-foreground">
           Halaman ini untuk admin dan kepala toko.
