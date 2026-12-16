@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\OutletController;
@@ -61,6 +62,13 @@ Route::prefix('v1')->group(function (): void {
         // Laporan harian (BP-11)
         Route::get('/reports/daily-outlet', [ReportController::class, 'dailyOutlet']);
         Route::get('/reports/daily-cashier', [ReportController::class, 'dailyCashier']);
+
+        // Log aktivitas (admin dan owner). Tidak ada edit/hapus per baris.
+        Route::get('/audit-logs', [AuditLogController::class, 'index']);
+        Route::get('/audit-logs/actions', [AuditLogController::class, 'actions']);
+        Route::get('/audit-logs/export', [AuditLogController::class, 'export']);
+        Route::get('/audit-logs/purgeable', [AuditLogController::class, 'purgeable']);
+        Route::post('/audit-logs/purge', [AuditLogController::class, 'purge'])->middleware('throttle:audit-purge');
 
         // Stok
         Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);

@@ -5,16 +5,26 @@ namespace App\Enums;
 enum Role: string
 {
     case Admin = 'admin';
+    case Owner = 'owner';
     case StoreHead = 'store_head';
     case Supervisor = 'supervisor';
     case Cashier = 'cashier';
 
     /**
-     * Admin bersifat global. Role lain wajib terikat ke satu gerai.
+     * Admin dan owner bersifat global. Role lain wajib terikat ke satu gerai.
      */
     public function requiresOutlet(): bool
     {
-        return $this !== self::Admin;
+        return ! in_array($this, [self::Admin, self::Owner], true);
+    }
+
+    /**
+     * Role yang wajib punya PIN. Owner memakainya untuk konfirmasi
+     * pembersihan log; kepala toko dan supervisor untuk menyetujui void.
+     */
+    public function requiresPin(): bool
+    {
+        return in_array($this, [self::Owner, self::StoreHead, self::Supervisor], true);
     }
 
     /**

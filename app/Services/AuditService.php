@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -20,11 +21,12 @@ class AuditService
 
     /**
      * @param  array<string, mixed>|null  $payload
+     * @param  User|null  $actor  pelaku eksplisit; kosong = user dari request aktif
      */
-    public function record(string $action, ?Model $subject = null, ?array $payload = null): AuditLog
+    public function record(string $action, ?Model $subject = null, ?array $payload = null, ?User $actor = null): AuditLog
     {
         return AuditLog::query()->create([
-            'user_id' => $this->request->user()?->getKey(),
+            'user_id' => ($actor ?? $this->request->user())?->getKey(),
             'action' => $action,
             'subject_type' => $subject ? self::subjectType($subject::class) : null,
             'subject_id' => $subject?->getKey(),

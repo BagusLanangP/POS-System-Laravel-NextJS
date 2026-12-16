@@ -33,7 +33,7 @@ class UserController extends Controller
 
     public function store(StoreUserRequest $request): JsonResponse
     {
-        $user = $this->users->create($request->toData());
+        $user = $this->users->create($request->toData(), $request->user());
 
         return ApiResponse::success(new UserResource($user), 'User dibuat.', status: 201);
     }

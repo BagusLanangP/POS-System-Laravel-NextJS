@@ -42,6 +42,11 @@ class AppServiceProvider extends ServiceProvider
             Str::lower((string) $request->input('username')).'|'.$request->ip()
         ));
 
+        // Pembersihan log: 5 request per menit per user (lockout PIN diatur AuditPurgeService).
+        RateLimiter::for('audit-purge', fn (Request $request): Limit => Limit::perMinute(5)->by(
+            (string) ($request->user()?->id ?? $request->ip())
+        ));
+
         // Void: 10 request per menit per user (lockout PIN diatur VoidService).
         RateLimiter::for('void', fn (Request $request): Limit => Limit::perMinute(10)->by(
             (string) ($request->user()?->id ?? $request->ip())

@@ -6,6 +6,7 @@ use App\Exceptions\CategoryCycleException;
 use App\Exceptions\CategoryInUseException;
 use App\Models\Category;
 use App\Repositories\Contracts\CategoryRepositoryInterface;
+use App\Support\AuditDiff;
 use App\Support\QueryErrors;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -20,7 +21,10 @@ use Illuminate\Validation\ValidationException;
  */
 class CategoryService
 {
-    public function __construct(private readonly CategoryRepositoryInterface $categories) {}
+    public function __construct(
+        private readonly CategoryRepositoryInterface $categories,
+        private readonly AuditService $audit,
+    ) {}
 
     /**
      * @return Collection<int, Category>
@@ -35,8 +39,12 @@ class CategoryService
         $this->assertNameAvailable($name, $parentId);
 
         return $this->persist(function () use ($name, $parentId): Category {
-            /** @var Category */
-            return $this->categories->create(['name' => $name, 'parent_id' => $parentId]);
+            /** @var Category $category */
+            $category = $this->categories->create(['name' => $name, 'parent_id' => $parentId]);
+
+            $this->audit->record('category.created', $category, ['name' => $category->name, 'parent_id' => $category->parent_id]);
+
+            return $category;
         });
     }
 
@@ -59,8 +67,17 @@ class CategoryService
                 }
             }
 
-            /** @var Category */
-            return $this->categories->update($category, ['name' => $name, 'parent_id' => $parentId]);
+            $before = $category->only(['name', 'parent_id']);
+
+            /** @var Category $category */
+            $category = $this->categories->update($category, ['name' => $name, 'parent_id' => $parentId]);
+
+            $changes = AuditDiff::between($before, $category->only(['name', 'parent_id']), ['name', 'parent_id']);
+            if ($changes !== null) {
+                $this->audit->record('category.updated', $category, $changes);
+            }
+
+            return $category;
         });
     }
 
@@ -71,7 +88,12 @@ class CategoryService
         }
 
         try {
-            $this->categories->delete($category);
+            DB::transaction(function () use ($category): void {
+                $snapshot = ['name' => $category->name, 'parent_id' => $category->parent_id];
+
+                $this->categories->delete($category);
+                $this->audit->record('category.deleted', $category, $snapshot);
+            });
         } catch (QueryException $e) {
             // Sub-kategori atau produk baru ditambahkan setelah pengecekan di atas.
             if (QueryErrors::isForeignKeyViolation($e)) {
