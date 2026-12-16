@@ -5,7 +5,7 @@ namespace App\Policies;
 use App\Models\User;
 
 /**
- * Kelola user hanya untuk admin (Matriks Hak Akses, doc.md bagian 6).
+ * Kelola user untuk admin dan owner (Matriks Hak Akses, doc.md bagian 6).
  */
 class UserPolicy
 {
@@ -26,6 +26,7 @@ class UserPolicy
 
     public function update(User $user, User $model): bool
     {
-        return $user->isAdmin();
+        // Akun owner hanya boleh diubah owner.
+        return $user->isAdmin() && (! $model->isOwner() || $user->isOwner());
     }
 }
