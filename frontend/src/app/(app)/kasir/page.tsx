@@ -10,8 +10,12 @@ import {
   PauseIcon,
   ScanBarcodeIcon,
   SearchIcon,
+  HashIcon,
   ListRestartIcon,
+  ReceiptTextIcon,
+  Trash2Icon,
   XIcon,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CartTable } from "@/components/kasir/cart-table";
@@ -57,7 +61,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { ApiError, api, type CartCancelReason, type Sale, type SalePayment } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatNumber, formatRupiah } from "@/lib/format";
@@ -115,6 +119,35 @@ const CANCEL_REASONS: { value: CartCancelReason; label: string }[] = [
   { value: "insufficient_money", label: "Uang kurang" },
   { value: "input_error", label: "Salah input" },
 ];
+
+interface ToolButtonProps {
+  icon: LucideIcon;
+  label: string;
+  shortcut: string;
+  onClick: () => void;
+  disabled?: boolean;
+  /** Angka kecil di pojok (misalnya jumlah transaksi ditahan); disembunyikan kalau 0. */
+  badge?: number;
+}
+
+/** Tombol aksi ringkas di bawah keranjang: ikon, nama pendek, dan tombol keyboard. */
+function ToolButton({ icon: Icon, label, shortcut, onClick, disabled, badge }: ToolButtonProps) {
+  return (
+    <Button
+      variant="outline"
+      className="relative h-16 w-20 flex-col gap-0.5 px-1 text-xs"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon className="size-5" />
+      {label}
+      <Kbd className="h-4 text-[10px]">{shortcut}</Kbd>
+      {badge ? (
+        <Badge className="absolute -top-2 -right-2 h-5 min-w-5 px-1 tabular-nums">{badge}</Badge>
+      ) : null}
+    </Button>
+  );
+}
 
 /** Jam buka shift dalam zona waktu browser (PC kasir ada di gerai). */
 function formatTime(iso: string): string {
@@ -192,9 +225,26 @@ function CashierScreen() {
   const canHold = cart.items.length > 0 && canSell && held.carts.length < MAX_HELD;
   const outletId = outlet?.id;
 
+  // Layar kasir butuh lebar penuh: menu samping ditutup sekali saat halaman dibuka.
+  // Kasir tetap bisa membukanya lagi lewat tombol menu di header.
+  const { setOpen: setSidebarOpen } = useSidebar();
+  const sidebarCollapsed = useRef(false);
+  useEffect(() => {
+    if (sidebarCollapsed.current) return;
+    sidebarCollapsed.current = true;
+    setSidebarOpen(false);
+  }, [setSidebarOpen]);
+
   const focusScan = useCallback(() => {
     requestAnimationFrame(() => scanRef.current?.focus());
   }, []);
+
+  /** Pindah ke kotak jumlah barang terpilih; angka langsung terpilih, Enter kembali ke kolom scan. */
+  const selectedId = cart.selectedItem?.productId;
+  const focusSelectedQty = useCallback(() => {
+    if (selectedId === undefined || !canSell) return;
+    document.querySelector<HTMLInputElement>(`[data-qty-input="${selectedId}"]`)?.focus();
+  }, [selectedId, canSell]);
 
   const lookupAndAdd = useCallback(
     async (query: { barcode?: string; product_id?: number }, qty: number, label: string) => {
@@ -364,6 +414,12 @@ function CashierScreen() {
       if (event.key === "F2") {
         event.preventDefault();
         setSearchOpen(true);
+      } else if (event.key === "F3") {
+        event.preventDefault();
+        focusSelectedQty();
+      } else if (event.key === "F10") {
+        event.preventDefault();
+        if (shift) setSalesOpen(true);
       } else if (event.key === "F9") {
         event.preventDefault();
         if (cart.items.length > 0 && canSell) setPayOpen(true);
@@ -385,7 +441,7 @@ function CashierScreen() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [anyDialogOpen, cart.items.length, canSell, canHold, heldFull, shift]);
+  }, [anyDialogOpen, cart.items.length, canSell, canHold, heldFull, shift, focusSelectedQty]);
 
   useEffect(() => {
     if (!anyDialogOpen) focusScan();
@@ -493,10 +549,13 @@ function CashierScreen() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 md:grid-cols-[minmax(0,1fr)_260px] md:overflow-hidden xl:grid-cols-[minmax(0,1fr)_340px]">
-        {/* Kiri: scan + keranjang */}
-        <section className="flex min-h-[320px] min-w-0 flex-col gap-3">
-          <form onSubmit={onScanSubmit} className="flex gap-2">
+      {/*
+        Tata letak penuh selebar layar: scan + total di atas, keranjang di tengah,
+        tombol aksi ringkas di bawah (ikon, nama pendek, tombol keyboard).
+      */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 md:overflow-hidden">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
+          <form onSubmit={onScanSubmit} className="flex flex-1 items-center gap-2">
             <div className="relative flex-1">
               <ScanBarcodeIcon className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -505,7 +564,7 @@ function CashierScreen() {
                 autoComplete="off"
                 aria-label="Scan barcode"
                 placeholder="Scan barcode atau ketik kode lalu Enter (contoh: 3*8996001600146)"
-                className="h-12 pl-11 text-base"
+                className="h-14 pl-11 text-base md:text-base"
                 value={scan}
                 onChange={(e) => setScan(e.target.value)}
                 onKeyDown={onScanKeyDown}
@@ -515,129 +574,110 @@ function CashierScreen() {
                 <Loader2Icon className="absolute top-1/2 right-3 size-5 -translate-y-1/2 animate-spin text-muted-foreground" />
               )}
             </div>
-            <Button type="button" variant="outline" className="h-12 px-4" disabled={!canSell} onClick={() => setSearchOpen(true)}>
-              <SearchIcon />
-              Cari
-              <Kbd>F2</Kbd>
-            </Button>
           </form>
 
-          <div
-            className={cn(
-              "min-h-0 flex-1 overflow-auto rounded-xl border bg-card",
-              checkout && "pointer-events-none opacity-60",
-            )}
-          >
-            <CartTable
-              items={cart.items}
-              selectedId={cart.selectedId}
-              onSelect={(productId, refocus) => {
-                cart.select(productId);
-                if (refocus) focusScan();
-              }}
-              onQtyChange={cart.setQty}
-              onRemove={cart.remove}
-            />
-          </div>
-        </section>
-
-        {/* Kanan: ringkasan + bayar */}
-        <aside className="flex flex-col gap-3">
-          <div className="rounded-xl border border-t-[3px] border-t-highlight bg-card p-4">
-            <div className="text-sm text-muted-foreground">Total belanja</div>
-            <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums xl:text-4xl">{formatRupiah(cart.total)}</div>
-            <Separator className="my-4" />
-            <dl className="grid gap-2 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Subtotal</dt>
-                <dd className="tabular-nums">{formatRupiah(cart.subtotal)}</dd>
+          <div className="flex items-center justify-between gap-6 rounded-xl border border-t-[3px] border-t-highlight bg-card px-4 py-2 lg:min-w-[360px]">
+            <div className="text-sm text-muted-foreground">
+              <div>Total belanja</div>
+              <div className="text-xs">
+                {formatNumber(cart.items.length)} jenis · {formatNumber(cart.itemCount)} barang
               </div>
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Diskon promo</dt>
-                {cart.discount > 0 ? (
-                  <dd className="font-medium text-primary tabular-nums">−{formatRupiah(cart.discount)}</dd>
-                ) : (
-                  <dd className="text-muted-foreground">—</dd>
-                )}
-              </div>
-            </dl>
-            <Separator className="my-4" />
-            <div className="text-xs text-muted-foreground">
-              {formatNumber(cart.items.length)} jenis · {formatNumber(cart.itemCount)} barang
+              {cart.discount > 0 && (
+                <div className="text-xs font-medium text-primary tabular-nums">Hemat {formatRupiah(cart.discount)}</div>
+              )}
             </div>
+            <div className="text-4xl font-bold tracking-tight tabular-nums">{formatRupiah(cart.total)}</div>
           </div>
+        </div>
 
+        <div
+          className={cn(
+            "min-h-[240px] flex-1 overflow-auto rounded-xl border bg-card",
+            checkout && "pointer-events-none opacity-60",
+          )}
+        >
+          <CartTable
+            items={cart.items}
+            selectedId={cart.selectedId}
+            onSelect={(productId, refocus) => {
+              cart.select(productId);
+              if (refocus) focusScan();
+            }}
+            onQtyChange={cart.setQty}
+            onRemove={cart.remove}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-stretch gap-2">
+          <ToolButton icon={SearchIcon} label="Cari" shortcut="F2" disabled={!canSell} onClick={() => setSearchOpen(true)} />
+          <ToolButton
+            icon={Trash2Icon}
+            label="Hapus"
+            shortcut="Del"
+            disabled={!cart.selectedItem || !canSell}
+            onClick={() => {
+              cart.removeSelected();
+              focusScan();
+            }}
+          />
+          <ToolButton
+            icon={HashIcon}
+            label="Qty"
+            shortcut="F3"
+            disabled={!cart.selectedItem || !canSell}
+            onClick={focusSelectedQty}
+          />
+          <ToolButton
+            icon={PauseIcon}
+            label="Tahan"
+            shortcut="F4"
+            disabled={cart.items.length === 0 || !canSell}
+            onClick={() => {
+              if (heldFull) toast.error(`Sudah ada ${MAX_HELD} transaksi ditahan. Lanjutkan atau buang dulu (F8).`);
+              else setHoldOpen(true);
+            }}
+          />
+          <ToolButton
+            icon={ListRestartIcon}
+            label="Ditahan"
+            shortcut="F8"
+            badge={held.carts.length}
+            disabled={!shift}
+            onClick={() => setHeldOpen(true)}
+          />
+          <ToolButton
+            icon={XIcon}
+            label="Batal"
+            shortcut="Esc"
+            disabled={cart.items.length === 0 || checkout !== null}
+            onClick={openCancel}
+          />
+          <ToolButton
+            icon={ReceiptTextIcon}
+            label="Struk"
+            shortcut="F10"
+            disabled={!shift}
+            onClick={() => setSalesOpen(true)}
+          />
+          <div className="hidden items-center gap-3 px-2 text-xs text-muted-foreground xl:flex">
+            <span>
+              <Kbd>↑</Kbd> <Kbd>↓</Kbd> pilih
+            </span>
+            <span>
+              <Kbd>+</Kbd> <Kbd>−</Kbd> qty
+            </span>
+          </div>
           <Button
             size="lg"
-            className="h-14 text-base"
+            className="ml-auto h-16 min-w-48 px-8 text-lg"
             disabled={cart.items.length === 0 || !canSell}
             onClick={() => setPayOpen(true)}
           >
-            <BanknoteIcon className="size-5" />
+            <BanknoteIcon className="size-6" />
             Bayar
             <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground">F9</Kbd>
           </Button>
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" className="h-10" disabled={!canHold} onClick={() => setHoldOpen(true)}>
-              <PauseIcon />
-              Tahan
-              <Kbd className="ml-1">F4</Kbd>
-            </Button>
-            <Button variant="outline" className="h-10" disabled={!shift} onClick={() => setHeldOpen(true)}>
-              <ListRestartIcon />
-              Ditahan
-              {held.carts.length > 0 && (
-                <Badge className="h-5 min-w-5 px-1 tabular-nums">{held.carts.length}</Badge>
-              )}
-              <Kbd className="ml-1">F8</Kbd>
-            </Button>
-          </div>
-          {heldFull && cart.items.length > 0 && (
-            <p className="-mt-1 text-xs text-muted-foreground">
-              Tahan penuh ({MAX_HELD}). Lanjutkan atau buang transaksi yang ditahan dulu (F8).
-            </p>
-          )}
-          <Button
-            variant="outline"
-            className="h-10"
-            disabled={cart.items.length === 0 || checkout !== null}
-            onClick={openCancel}
-          >
-            <XIcon />
-            Batalkan transaksi
-            <Kbd className="ml-1">Esc</Kbd>
-          </Button>
-
-          <div className="mt-auto hidden rounded-xl border border-dashed p-3 text-xs text-muted-foreground lg:block">
-            <div className="mb-1 font-medium text-foreground">Pintasan</div>
-            <div className="grid gap-1">
-              <span>
-                <Kbd>F2</Kbd> cari produk manual
-              </span>
-              <span>
-                <Kbd>F9</Kbd> bayar
-              </span>
-              <span>
-                <Kbd>F4</Kbd> tahan transaksi · <Kbd>F8</Kbd> daftar ditahan
-              </span>
-              <span>
-                <Kbd>Esc</Kbd> batalkan transaksi
-              </span>
-              <span>
-                <Kbd>3*kode</Kbd> scan dengan jumlah 3
-              </span>
-              <span>
-                <Kbd>↑</Kbd> <Kbd>↓</Kbd> pilih barang di keranjang
-              </span>
-              <span>
-                <Kbd>Del</Kbd> hapus barang terpilih
-              </span>
-              <span>
-                <Kbd>+</Kbd> <Kbd>−</Kbd> ubah jumlah barang terpilih
-              </span>
-            </div>
-          </div>
-        </aside>
+        </div>
       </div>
 
       <OpenShiftDialog open={needsShift} onOpenShift={shifts.open} />
