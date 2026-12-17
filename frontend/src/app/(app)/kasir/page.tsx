@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BanknoteIcon,
-  CheckIcon,
   ClockIcon,
   Loader2Icon,
   LockIcon,
@@ -117,16 +116,6 @@ const CANCEL_REASONS: { value: CartCancelReason; label: string }[] = [
   { value: "input_error", label: "Salah input" },
 ];
 
-/** Barang terakhir yang masuk lewat scan/cari, ditampilkan di atas keranjang. */
-interface LastScan {
-  /** Naik setiap scan, supaya sorotan diputar ulang walau barangnya sama. */
-  seq: number;
-  productId: number;
-  name: string;
-  unitPrice: number;
-  addedQty: number;
-}
-
 /** Jam buka shift dalam zona waktu browser (PC kasir ada di gerai). */
 function formatTime(iso: string): string {
   return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -195,9 +184,6 @@ function CashierScreen() {
   const [salesOpen, setSalesOpen] = useState(false);
   const [paperWidth, setPaperWidthState] = useState<PaperWidth>(() => getPaperWidth());
   const [resending, setResending] = useState(false);
-  const [lastScan, setLastScan] = useState<LastScan | null>(null);
-  // Disembunyikan kalau barangnya sudah tidak ada di keranjang (dihapus, dibayar, ditahan, dibatalkan).
-  const lastScanItem = lastScan ? cart.items.find((item) => item.productId === lastScan.productId) : undefined;
   const heldFull = held.carts.length >= MAX_HELD;
 
   const needsShift = !shifts.loading && shift === null && !shifts.error;
@@ -220,13 +206,6 @@ function CashierScreen() {
       try {
         const { data } = await api.lookup({ ...query, outlet_id: outletId });
         addToCart(data, qty);
-        setLastScan((prev) => ({
-          seq: (prev?.seq ?? 0) + 1,
-          productId: data.product_id,
-          name: data.name,
-          unitPrice: data.price - (data.promo?.discount_amount ?? 0),
-          addedQty: qty,
-        }));
       } catch (error) {
         beepError();
         toast.error(lookupErrorMessage(error, label));
@@ -309,7 +288,6 @@ function CashierScreen() {
     if (cart.items.length > 0) held.hold(shift.id, cart.items, "");
     held.take(target.id);
     cart.load(target.items);
-    setLastScan(null);
     setHeldOpen(false);
   }
 
@@ -543,23 +521,6 @@ function CashierScreen() {
               <Kbd>F2</Kbd>
             </Button>
           </form>
-
-          {lastScan && lastScanItem && (
-            <div
-              key={lastScan.seq}
-              role="status"
-              className="flex animate-in items-center gap-3 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 duration-300 fade-in slide-in-from-top-1"
-            >
-              <CheckIcon className="size-5 shrink-0 text-primary" />
-              <div className="min-w-0 flex-1 truncate text-base font-medium">{lastScan.name}</div>
-              <div className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                +{formatNumber(lastScan.addedQty)} × {formatRupiah(lastScan.unitPrice)}
-              </div>
-              <div className="shrink-0 text-sm tabular-nums">
-                di keranjang <span className="text-base font-semibold">×{formatNumber(lastScanItem.qty)}</span>
-              </div>
-            </div>
-          )}
 
           <div
             className={cn(
