@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { MinusIcon, PlusIcon, ScanBarcodeIcon, Trash2Icon } from "lucide-react";
+import { MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,7 @@ const COLUMNS: { key: string; label: string; className?: string }[] = [
   { key: "name", label: "Barang" },
   { key: "price", label: "Harga", className: "w-32" },
   { key: "qty", label: "Qty", className: "w-40" },
+  { key: "discount", label: "Diskon", className: "w-32" },
   { key: "subtotal", label: "Subtotal", className: "w-36" },
   { key: "remove", label: "", className: "w-14" },
 ];
@@ -47,7 +48,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
   // kiri dan dipisah garis, seperti lembar kerja.
   const cell = "border-r px-3 py-2.5 text-left last:border-r-0";
   return (
-    <table className="h-full w-full min-w-[560px] table-fixed text-base">
+    <table className="h-full w-full min-w-[680px] table-fixed text-base">
       <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground">
         <tr className="border-b [&>th]:border-r [&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium [&>th:last-child]:border-r-0">
           {COLUMNS.map((column) => (
@@ -85,14 +86,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
               <div className="truncate font-mono text-xs text-muted-foreground lg:hidden">{item.sku}</div>
             </td>
             <td className={cn(cell, "tabular-nums")}>
-              {item.discount ? (
-                <>
-                  <div className="text-sm text-muted-foreground line-through">{formatRupiah(item.price)}</div>
-                  <div className="font-medium text-primary">{formatRupiah(item.price - item.discount)}</div>
-                </>
-              ) : (
-                formatRupiah(item.price)
-              )}
+              {formatRupiah(item.price)}
             </td>
             <td className={cell}>
               <div className="flex items-center gap-1">
@@ -107,6 +101,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 </Button>
                 <Input
                   aria-label={`Jumlah ${item.name}`}
+                  data-qty-input={item.productId}
                   inputMode="numeric"
                   className="h-8 w-14 px-1 text-center text-base tabular-nums md:text-base"
                   value={item.qty}
@@ -134,6 +129,13 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 </Button>
               </div>
             </td>
+            <td className={cn(cell, "tabular-nums")}>
+              {item.discount ? (
+                <span className="font-medium text-primary">−{formatRupiah(item.discount * item.qty)}</span>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              )}
+            </td>
             <td className={cn(cell, "font-semibold tabular-nums")}>
               {formatRupiah((item.price - (item.discount ?? 0)) * item.qty)}
             </td>
@@ -156,19 +158,9 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
           saat keranjang kosong. Bentuknya tidak berubah saat barang pertama masuk,
           jadi tidak ada layout yang digambar ulang di tengah scan.
         */}
-        <tr aria-hidden={items.length > 0 || undefined} className="h-full">
+        <tr aria-hidden className="h-full">
           {COLUMNS.map((column) => (
-            <td key={column.key} className={cn("border-r align-top last:border-r-0", column.className)}>
-              {items.length === 0 && column.key === "name" && (
-                <div className="flex items-center gap-3 px-3 py-4 text-muted-foreground">
-                  <ScanBarcodeIcon className="size-8 shrink-0 stroke-1" />
-                  <div>
-                    <p className="font-medium text-foreground">Keranjang masih kosong</p>
-                    <p className="text-sm">Scan barcode barang, atau tekan F2 untuk mencari manual.</p>
-                  </div>
-                </div>
-              )}
-            </td>
+            <td key={column.key} className={cn("border-r last:border-r-0", column.className)} />
           ))}
         </tr>
       </tbody>
