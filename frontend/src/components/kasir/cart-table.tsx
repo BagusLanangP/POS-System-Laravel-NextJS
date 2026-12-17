@@ -18,6 +18,20 @@ interface CartTableProps {
   onRemove: (productId: number) => void;
 }
 
+/**
+ * Kolom tabel. Satu sumber untuk judul dan baris pengisi di bawah, jadi lebar
+ * dan visibilitas per ukuran layar tidak bisa berbeda antara keduanya.
+ */
+const COLUMNS: { key: string; label: string; className?: string }[] = [
+  { key: "no", label: "#", className: "hidden w-12 xl:table-cell" },
+  { key: "sku", label: "Kode", className: "hidden w-32 lg:table-cell" },
+  { key: "name", label: "Barang" },
+  { key: "price", label: "Harga", className: "w-32" },
+  { key: "qty", label: "Qty", className: "w-40" },
+  { key: "subtotal", label: "Subtotal", className: "w-36" },
+  { key: "remove", label: "", className: "w-14" },
+];
+
 export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }: CartTableProps) {
   const rowRefs = useRef(new Map<number, HTMLTableRowElement>());
 
@@ -28,35 +42,19 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
     }
   }, [selectedId, items]);
 
-  if (items.length === 0) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center text-muted-foreground">
-        <ScanBarcodeIcon className="size-12 stroke-1" />
-        <div>
-          <p className="font-medium text-foreground">Keranjang masih kosong</p>
-          <p className="text-sm">Scan barcode barang, atau tekan F2 untuk mencari manual.</p>
-        </div>
-      </div>
-    );
-  }
-
   // Lebar kolom tetap (table-fixed, diatur di <th>), supaya judul dan isi selalu sejajar dan
   // kolom tidak bergeser saat nama barang panjang atau harga promo muncul. Semua kolom rata
   // kiri dan dipisah garis, seperti lembar kerja.
   const cell = "border-r px-3 py-2.5 text-left last:border-r-0";
   return (
-    <table className="w-full min-w-[560px] table-fixed text-base">
+    <table className="h-full w-full min-w-[560px] table-fixed text-base">
       <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground">
         <tr className="border-b [&>th]:border-r [&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium [&>th:last-child]:border-r-0">
-          <th className="hidden w-12 xl:table-cell">#</th>
-          <th className="hidden w-32 lg:table-cell">Kode</th>
-          <th>Barang</th>
-          <th className="w-32">Harga</th>
-          <th className="w-40">Qty</th>
-          <th className="w-36">Subtotal</th>
-          <th className="w-14">
-            <span className="sr-only">Hapus</span>
-          </th>
+          {COLUMNS.map((column) => (
+            <th key={column.key} className={column.className}>
+              {column.label ? column.label : <span className="sr-only">Hapus</span>}
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
@@ -153,6 +151,26 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
             </td>
           </tr>
         ))}
+        {/*
+          Baris pengisi: tabel dan garis kolom selalu tampil sampai dasar, termasuk
+          saat keranjang kosong. Bentuknya tidak berubah saat barang pertama masuk,
+          jadi tidak ada layout yang digambar ulang di tengah scan.
+        */}
+        <tr aria-hidden={items.length > 0 || undefined} className="h-full">
+          {COLUMNS.map((column) => (
+            <td key={column.key} className={cn("border-r align-top last:border-r-0", column.className)}>
+              {items.length === 0 && column.key === "name" && (
+                <div className="flex items-center gap-3 px-3 py-4 text-muted-foreground">
+                  <ScanBarcodeIcon className="size-8 shrink-0 stroke-1" />
+                  <div>
+                    <p className="font-medium text-foreground">Keranjang masih kosong</p>
+                    <p className="text-sm">Scan barcode barang, atau tekan F2 untuk mencari manual.</p>
+                  </div>
+                </div>
+              )}
+            </td>
+          ))}
+        </tr>
       </tbody>
     </table>
   );
