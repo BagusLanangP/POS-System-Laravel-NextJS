@@ -135,13 +135,13 @@ function ToolButton({ icon: Icon, label, shortcut, onClick, disabled, badge }: T
   return (
     <Button
       variant="outline"
-      className="relative h-16 w-20 flex-col gap-0.5 px-1 text-xs"
+      className="relative h-16 w-20 flex-col gap-0.5 border-2 border-input bg-card px-1 text-xs font-semibold text-foreground"
       disabled={disabled}
       onClick={onClick}
     >
       <Icon className="size-5" />
       {label}
-      <Kbd className="h-4 text-[10px]">{shortcut}</Kbd>
+      <Kbd className="h-4 bg-foreground text-[10px] font-semibold text-background">{shortcut}</Kbd>
       {badge ? (
         <Badge className="absolute -top-2 -right-2 h-5 min-w-5 px-1 tabular-nums">{badge}</Badge>
       ) : null}
@@ -448,7 +448,8 @@ function CashierScreen() {
   }, [anyDialogOpen, focusScan]);
 
   return (
-    <div className="flex h-full flex-col">
+    // kasir-contrast (globals.css): garis dan teks abu-abu lebih gelap untuk monitor toko.
+    <div className="kasir-contrast flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
@@ -564,7 +565,7 @@ function CashierScreen() {
                 autoComplete="off"
                 aria-label="Scan barcode"
                 placeholder="Scan barcode atau ketik kode lalu Enter (contoh: 3*8996001600146)"
-                className="h-14 pl-11 text-base md:text-base"
+                className="h-14 border-2 pl-11 text-lg font-medium md:text-lg"
                 value={scan}
                 onChange={(e) => setScan(e.target.value)}
                 onKeyDown={onScanKeyDown}
@@ -576,23 +577,24 @@ function CashierScreen() {
             </div>
           </form>
 
-          <div className="flex items-center justify-between gap-6 rounded-xl border border-t-[3px] border-t-highlight bg-card px-4 py-2 lg:min-w-[360px]">
-            <div className="text-sm text-muted-foreground">
+          {/* Panel total gelap dengan angka putih besar, seperti layar total di mesin kasir. */}
+          <div className="flex items-center justify-between gap-6 rounded-xl border-2 border-zinc-900 bg-zinc-900 px-4 py-2 text-white lg:min-w-[380px] dark:border-zinc-700 dark:bg-zinc-950">
+            <div className="text-sm text-zinc-300">
               <div>Total belanja</div>
               <div className="text-xs">
                 {formatNumber(cart.items.length)} jenis · {formatNumber(cart.itemCount)} barang
               </div>
               {cart.discount > 0 && (
-                <div className="text-xs font-medium text-primary tabular-nums">Hemat {formatRupiah(cart.discount)}</div>
+                <div className="text-xs font-semibold text-emerald-400 tabular-nums">Hemat {formatRupiah(cart.discount)}</div>
               )}
             </div>
-            <div className="text-4xl font-bold tracking-tight tabular-nums">{formatRupiah(cart.total)}</div>
+            <div className="text-5xl font-bold tracking-tight tabular-nums">{formatRupiah(cart.total)}</div>
           </div>
         </div>
 
         <div
           className={cn(
-            "min-h-[240px] flex-1 overflow-auto rounded-xl border bg-card",
+            "min-h-[240px] flex-1 overflow-auto rounded-xl border-2 bg-card",
             checkout && "pointer-events-none opacity-60",
           )}
         >

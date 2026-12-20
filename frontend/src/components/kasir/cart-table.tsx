@@ -48,9 +48,10 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
   // kiri dan dipisah garis, seperti lembar kerja.
   const cell = "border-r px-3 py-2.5 text-left last:border-r-0";
   return (
-    <table className="h-full w-full min-w-[680px] table-fixed text-base">
-      <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground">
-        <tr className="border-b [&>th]:border-r [&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium [&>th:last-child]:border-r-0">
+    <table className="h-full w-full min-w-[680px] table-fixed text-base text-foreground">
+      {/* Judul gelap dengan teks putih: batas antara judul dan isi tetap jelas di monitor buram. */}
+      <thead className="sticky top-0 z-10 bg-zinc-800 text-sm text-white dark:bg-zinc-950">
+        <tr className="[&>th]:border-r [&>th]:border-white/30 [&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-semibold [&>th:last-child]:border-r-0">
           {COLUMNS.map((column) => (
             <th key={column.key} className={column.className}>
               {column.label ? column.label : <span className="sr-only">Hapus</span>}
@@ -69,13 +70,14 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
             data-selected={item.productId === selectedId || undefined}
             onClick={(e) => onSelect(item.productId, !(e.target as HTMLElement).closest("input"))}
             className={cn(
-              "cursor-pointer border-b align-middle transition-colors last:border-0 hover:bg-muted/50",
+              // Baris belang (zebra) supaya mata tidak salah baris saat membaca harga di monitor buram.
+              "cursor-pointer border-b align-middle transition-colors even:bg-muted hover:bg-muted",
               item.productId === selectedId &&
-                "bg-highlight/10 shadow-[inset_3px_0_0_var(--color-highlight)] hover:bg-highlight/15",
+                "bg-highlight/30 font-semibold shadow-[inset_5px_0_0_var(--color-highlight)] even:bg-highlight/30 hover:bg-highlight/35",
             )}
           >
             <td className={cn(cell, "hidden text-muted-foreground tabular-nums xl:table-cell")}>{index + 1}</td>
-            <td className={cn(cell, "hidden truncate font-mono text-sm text-muted-foreground lg:table-cell")} title={item.sku}>
+            <td className={cn(cell, "hidden truncate font-mono text-sm lg:table-cell")} title={item.sku}>
               {item.sku}
             </td>
             <td className={cell}>
@@ -131,12 +133,12 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
             </td>
             <td className={cn(cell, "tabular-nums")}>
               {item.discount ? (
-                <span className="font-medium text-primary">−{formatRupiah(item.discount * item.qty)}</span>
+                <span className="font-semibold text-primary">−{formatRupiah(item.discount * item.qty)}</span>
               ) : (
                 <span className="text-muted-foreground">—</span>
               )}
             </td>
-            <td className={cn(cell, "font-semibold tabular-nums")}>
+            <td className={cn(cell, "font-bold tabular-nums")}>
               {formatRupiah((item.price - (item.discount ?? 0)) * item.qty)}
             </td>
             <td className={cn(cell, "px-2")}>
@@ -145,7 +147,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 size="icon"
                 aria-label={`Hapus ${item.name}`}
                 tabIndex={-1}
-                className="text-muted-foreground hover:text-destructive"
+                className="text-foreground/70 hover:text-destructive"
                 onClick={() => onRemove(item.productId)}
               >
                 <Trash2Icon />
