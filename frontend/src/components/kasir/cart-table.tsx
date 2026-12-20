@@ -73,7 +73,8 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
               // Baris belang (zebra) supaya mata tidak salah baris saat membaca harga di monitor buram.
               "cursor-pointer border-b align-middle transition-colors even:bg-muted hover:bg-muted",
               item.productId === selectedId &&
-                "bg-highlight/30 font-semibold shadow-[inset_5px_0_0_var(--color-highlight)] even:bg-highlight/30 hover:bg-highlight/35",
+                // Baris aktif cukup abu-abu lebih gelap dari zebra, dengan garis hitam di kiri.
+                "bg-zinc-300 font-semibold shadow-[inset_5px_0_0_var(--color-zinc-900)] even:bg-zinc-300 hover:bg-zinc-300 dark:bg-zinc-600 dark:shadow-[inset_5px_0_0_var(--color-white)] dark:even:bg-zinc-600 dark:hover:bg-zinc-600",
             )}
           >
             <td className={cn(cell, "hidden text-muted-foreground tabular-nums xl:table-cell")}>{index + 1}</td>
