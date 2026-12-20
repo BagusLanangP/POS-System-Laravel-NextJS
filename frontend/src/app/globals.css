@@ -120,6 +120,24 @@
   --sidebar-ring: oklch(0.62 0.169 150.4);
 }
 
+/*
+ * Layar kasir: kontras tinggi. Monitor di toko kualitasnya rendah, garis dan teks abu-abu
+ * tipis bawaan tema hampir tidak terlihat di sana. Token ditimpa hanya di dalam halaman
+ * kasir, halaman lain tetap memakai tema biasa.
+ */
+.kasir-contrast {
+  --border: oklch(0.62 0 0);
+  --input: oklch(0.55 0 0);
+  --muted: oklch(0.94 0 0);
+  --muted-foreground: oklch(0.36 0 0);
+}
+.dark .kasir-contrast {
+  --border: oklch(0.52 0 0);
+  --input: oklch(0.6 0 0);
+  --muted: oklch(0.28 0 0);
+  --muted-foreground: oklch(0.84 0 0);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
