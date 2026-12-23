@@ -57,17 +57,21 @@ it('summarizes sales per payment method for a shift', function () {
         ->assertOk()
         ->assertJsonPath('message', 'Ringkasan shift.')
         ->assertJsonPath('data.sales_count', 3)
-        ->assertJsonPath('data.totals_by_method.cash', 9000)
-        ->assertJsonPath('data.totals_by_method.qris', 4000)
-        ->assertJsonPath('data.totals_by_method.edc', 0)
-        ->assertJsonPath('data.cash_in', 9000)
-        ->assertJsonPath('data.change_out', 1000)
+        // Hitung buta: angka uang tidak dikirim ke kasir selagi shift terbuka.
+        ->assertJsonMissingPath('data.totals_by_method')
+        ->assertJsonMissingPath('data.cash_in')
+        ->assertJsonMissingPath('data.change_out')
         ->assertJsonPath('data.shift.id', $shift->id)
         ->assertJsonMissingPath('data.shift.expected_cash');
 
     actingAsRole(Role::Supervisor, $this->outlet);
     $this->getJson("/api/v1/shifts/{$shift->id}/summary")
         ->assertOk()
+        ->assertJsonPath('data.totals_by_method.cash', 9000)
+        ->assertJsonPath('data.totals_by_method.qris', 4000)
+        ->assertJsonPath('data.totals_by_method.edc', 0)
+        ->assertJsonPath('data.cash_in', 9000)
+        ->assertJsonPath('data.change_out', 1000)
         ->assertJsonPath('data.shift.expected_cash', 108000);
 });
 
@@ -116,6 +120,7 @@ it('counts voided sales separately in the shift summary', function () {
         'reason' => 'Batal beli', 'supervisor_username' => 'spv', 'supervisor_pin' => '123456',
     ])->assertOk();
 
+    actingAsRole(Role::Supervisor, $this->outlet);
     $this->getJson("/api/v1/shifts/{$shift->id}/summary")
         ->assertOk()
         ->assertJsonPath('data.sales_count', 1)

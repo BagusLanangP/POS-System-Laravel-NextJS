@@ -6,6 +6,7 @@ use App\Models\CartRemoval;
 use App\Models\Outlet;
 use App\Models\User;
 use App\Repositories\Contracts\CartRemovalRepositoryInterface;
+use App\Repositories\Contracts\CashMovementRepositoryInterface;
 use App\Repositories\Contracts\ReportRepositoryInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -25,6 +26,7 @@ class ReportService
     public function __construct(
         private readonly ReportRepositoryInterface $reports,
         private readonly CartRemovalRepositoryInterface $removals,
+        private readonly CashMovementRepositoryInterface $movements,
     ) {}
 
     /**
@@ -46,10 +48,11 @@ class ReportService
     public function dailyCashier(Outlet $outlet, ?string $date): array
     {
         $date ??= $this->today($outlet);
-        $from = Carbon::createFromFormat('Y-m-d', $date, $outlet->timezone)->startOfDay();
+        [$from, $until] = $this->dayRange($outlet, $date);
 
         $sales = $this->reports->salesByCashier($outlet->id, $date);
-        $shifts = $this->reports->shiftsByCashier($outlet->id, $from->copy()->utc(), $from->copy()->addDay()->utc());
+        $shifts = $this->reports->shiftsByCashier($outlet->id, $from, $until);
+        $movements = $this->movements->totalsByCashier($outlet->id, $from, $until);
         $removals = $this->removals->totalsByCashier($outlet->id, $date);
 
         // Kasir muncul kalau punya transaksi, membuka shift, atau menghapus barang pada tanggal itu.
@@ -58,9 +61,10 @@ class ReportService
             ->orderBy('name')
             ->orderBy('id')
             ->get()
-            ->map(function (User $cashier) use ($sales, $shifts, $removals): array {
+            ->map(function (User $cashier) use ($sales, $shifts, $removals, $movements): array {
                 $shift = $shifts->get($cashier->id);
                 $removal = $removals->get($cashier->id);
+                $movement = $movements->get($cashier->id);
 
                 return [
                     'cashier' => $cashier->only(['id', 'name', 'username']),
@@ -68,6 +72,9 @@ class ReportService
                     'shift_count' => (int) ($shift->shift_count ?? 0),
                     'open_shift_count' => (int) ($shift->open_shift_count ?? 0),
                     'cash_difference' => isset($shift->cash_difference) ? (int) $shift->cash_difference : null,
+                    'movement_in' => (int) ($movement->total_in ?? 0),
+                    'movement_out' => (int) ($movement->total_out ?? 0),
+                    'movement_cancelled_count' => (int) ($movement->cancelled_count ?? 0),
                     'removal_count' => (int) ($removal->removal_count ?? 0),
                     'cancel_count' => (int) ($removal->cancel_count ?? 0),
                     'removal_total' => (int) ($removal->removal_total ?? 0),
@@ -103,6 +110,31 @@ class ReportService
         ])->all();
 
         return [...$this->header($outlet, $date), 'items' => $items];
+    }
+
+    /**
+     * Rincian kas masuk/keluar, menurut tanggal buka shift (sama dengan selisih kas).
+     *
+     * @return array<string, mixed>
+     */
+    public function cashMovements(Outlet $outlet, ?string $date, ?int $cashierId): array
+    {
+        $date ??= $this->today($outlet);
+        [$from, $until] = $this->dayRange($outlet, $date);
+
+        $items = $this->movements->listForShiftsOpenedBetween($outlet->id, $from, $until, $cashierId);
+
+        return [...$this->header($outlet, $date), 'items' => $items];
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon} awal dan akhir hari gerai dalam UTC
+     */
+    private function dayRange(Outlet $outlet, string $date): array
+    {
+        $from = Carbon::createFromFormat('Y-m-d', $date, $outlet->timezone)->startOfDay();
+
+        return [$from->copy()->utc(), $from->copy()->addDay()->utc()];
     }
 
     private function today(Outlet $outlet): string

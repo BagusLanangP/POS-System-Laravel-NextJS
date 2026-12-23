@@ -23,6 +23,11 @@ final class AuditActions
             'shift.opened' => ['label' => 'Shift dibuka', 'group' => 'Shift'],
             'shift.closed' => ['label' => 'Shift ditutup', 'group' => 'Shift'],
 
+            'cash.recorded' => ['label' => 'Kas masuk/keluar dicatat', 'group' => 'Shift'],
+            'cash.cancelled' => ['label' => 'Catatan kas dibatalkan', 'group' => 'Shift'],
+            'cash_category.created' => ['label' => 'Kategori kas ditambah', 'group' => 'Shift'],
+            'cash_category.updated' => ['label' => 'Kategori kas diubah', 'group' => 'Shift'],
+
             'stock.initialized' => ['label' => 'Stok awal diisi', 'group' => 'Stok'],
             'stock.received' => ['label' => 'Barang masuk', 'group' => 'Stok'],
             'stock.opname' => ['label' => 'Stok opname', 'group' => 'Stok'],
