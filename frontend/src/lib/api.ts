@@ -180,7 +180,34 @@ export type CashierReportRow = SalesMetrics & {
   cancel_count: number;
   /** Nilai semua barang yang dihapus/dibatalkan (harga gerai dikurangi promo). */
   removal_total: number;
+  /** Kas masuk/keluar di luar penjualan (tanpa yang dibatalkan). */
+  movement_in: number;
+  movement_out: number;
+  movement_cancelled_count: number;
 };
+
+export type CashDirection = "in" | "out";
+
+export interface CashCategory {
+  id: number;
+  name: string;
+  direction: CashDirection;
+  is_active: boolean;
+}
+
+export interface CashMovement {
+  id: number;
+  shift_id: number;
+  direction: CashDirection;
+  category: { id: number; name: string };
+  /** Hanya di laporan. */
+  cashier?: { id: number; name: string; username: string };
+  amount: number;
+  note: string;
+  created_at: string;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+}
 
 export type CartRemovalKind = "line_removed" | "qty_reduced" | "cart_cancelled";
 export type CartCancelReason = "customer_cancelled" | "insufficient_money" | "input_error" | "hold_discarded";
@@ -238,6 +265,8 @@ export interface ShiftSummary {
   removal_count: number;
   cancel_count: number;
   removal_total: number;
+  other_cash_in: number;
+  other_cash_out: number;
 }
 
 export type PaymentMethod = "cash" | "qris" | "edc";
@@ -510,6 +539,22 @@ export const api = {
   closeShift: (id: number, countedCash: number, closingNote?: string) =>
     request<Shift>("POST", `/shifts/${id}/close`, {
       body: { counted_cash: countedCash, closing_note: closingNote || null },
+    }),
+  cashCategories: () => request<CashCategory[]>("GET", "/cash-categories"),
+  createCashCategory: (body: { name: string; direction: CashDirection }) =>
+    request<CashCategory>("POST", "/cash-categories", { body }),
+  updateCashCategory: (id: number, body: { name?: string; is_active?: boolean }) =>
+    request<CashCategory>("PATCH", `/cash-categories/${id}`, { body }),
+  cashMovements: (shiftId: number) => request<CashMovement[]>("GET", `/shifts/${shiftId}/cash-movements`),
+  recordCashMovement: (
+    shiftId: number,
+    body: { client_uuid: string; category_id: number; amount: number; note: string },
+  ) => request<CashMovement>("POST", `/shifts/${shiftId}/cash-movements`, { body }),
+  cancelCashMovement: (id: number, reason: string) =>
+    request<CashMovement>("POST", `/cash-movements/${id}/cancel`, { body: { reason } }),
+  cashMovementsReport: (outletId: number, date: string | undefined, cashierId: number) =>
+    request<ReportHeader & { items: CashMovement[] }>("GET", "/reports/cash-movements", {
+      query: { outlet_id: outletId, date, cashier_id: cashierId },
     }),
   createSale: (body: CreateSaleBody) => request<Sale>("POST", "/sales", { body }),
   recordCartRemovals: (shiftId: number, events: CartRemovalEvent[]) =>

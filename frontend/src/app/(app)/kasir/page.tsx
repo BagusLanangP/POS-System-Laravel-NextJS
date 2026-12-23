@@ -14,11 +14,13 @@ import {
   ListRestartIcon,
   ReceiptTextIcon,
   Trash2Icon,
+  WalletIcon,
   XIcon,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CartTable } from "@/components/kasir/cart-table";
+import { CashDialog } from "@/components/kasir/cash-dialog";
 import { CloseShiftDialog } from "@/components/kasir/close-shift-dialog";
 import { MAX_HELD, useHeldCarts, type HeldCart } from "@/components/kasir/held-carts";
 import { HeldCartsDialog, HoldCartDialog } from "@/components/kasir/held-carts-dialog";
@@ -214,6 +216,9 @@ function CashierScreen() {
   const [heldOpen, setHeldOpen] = useState(false);
   const [closeShiftOpen, setCloseShiftOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [cashOpen, setCashOpen] = useState(false);
+  // Dialog Kas dibuka dari layar tutup shift: kembali ke sana setelah selesai.
+  const [cashFromClose, setCashFromClose] = useState(false);
   const [salesOpen, setSalesOpen] = useState(false);
   const [paperWidth, setPaperWidthState] = useState<PaperWidth>(() => getPaperWidth());
   const [resending, setResending] = useState(false);
@@ -221,7 +226,8 @@ function CashierScreen() {
 
   const needsShift = !shifts.loading && shift === null && !shifts.error;
   const anyDialogOpen =
-    searchOpen || payOpen || cancelOpen || closeShiftOpen || discardOpen || salesOpen || holdOpen || heldOpen || needsShift;
+    searchOpen || payOpen || cancelOpen || closeShiftOpen || discardOpen || salesOpen || holdOpen || heldOpen || cashOpen || needsShift;
+  const canRecordCash = shift !== null && !shift.stale;
   const canHold = cart.items.length > 0 && canSell && held.carts.length < MAX_HELD;
   const outletId = outlet?.id;
 
@@ -417,6 +423,9 @@ function CashierScreen() {
       } else if (event.key === "F3") {
         event.preventDefault();
         focusSelectedQty();
+      } else if (event.key === "F6") {
+        event.preventDefault();
+        if (canRecordCash) setCashOpen(true);
       } else if (event.key === "F10") {
         event.preventDefault();
         if (shift) setSalesOpen(true);
@@ -441,7 +450,7 @@ function CashierScreen() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [anyDialogOpen, cart.items.length, canSell, canHold, heldFull, shift, focusSelectedQty]);
+  }, [anyDialogOpen, cart.items.length, canSell, canHold, heldFull, shift, canRecordCash, focusSelectedQty]);
 
   useEffect(() => {
     if (!anyDialogOpen) focusScan();
@@ -655,6 +664,13 @@ function CashierScreen() {
             onClick={openCancel}
           />
           <ToolButton
+            icon={WalletIcon}
+            label="Kas"
+            shortcut="F6"
+            disabled={!canRecordCash}
+            onClick={() => setCashOpen(true)}
+          />
+          <ToolButton
             icon={ReceiptTextIcon}
             label="Struk"
             shortcut="F10"
@@ -681,6 +697,28 @@ function CashierScreen() {
         onOpenChange={setCloseShiftOpen}
         onCloseShift={shifts.close}
         onDone={shifts.clear}
+        shiftId={shift?.id ?? null}
+        onRecordCash={
+          canRecordCash
+            ? () => {
+                setCloseShiftOpen(false);
+                setCashFromClose(true);
+                setCashOpen(true);
+              }
+            : undefined
+        }
+      />
+
+      <CashDialog
+        open={cashOpen}
+        onOpenChange={(open) => {
+          setCashOpen(open);
+          if (!open && cashFromClose) {
+            setCashFromClose(false);
+            setCloseShiftOpen(true);
+          }
+        }}
+        shiftId={shift?.id ?? null}
       />
 
       <ProductSearchDialog

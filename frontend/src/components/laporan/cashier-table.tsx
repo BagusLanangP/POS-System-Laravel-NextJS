@@ -42,12 +42,34 @@ function Removals({ row, onShow }: { row: CashierReportRow; onShow: () => void }
   );
 }
 
+function OtherCash({ row, onShow }: { row: CashierReportRow; onShow: () => void }) {
+  if (row.movement_in === 0 && row.movement_out === 0 && row.movement_cancelled_count === 0) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={onShow}
+      className="inline-flex flex-col items-start gap-0.5 rounded-md px-1 text-left tabular-nums underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      title="Lihat rincian"
+    >
+      {row.movement_out > 0 && <span>Keluar {formatRupiah(row.movement_out)}</span>}
+      {row.movement_in > 0 && <span>Masuk {formatRupiah(row.movement_in)}</span>}
+      {row.movement_cancelled_count > 0 && (
+        <span className="text-xs text-muted-foreground">{formatNumber(row.movement_cancelled_count)} dibatalkan</span>
+      )}
+    </button>
+  );
+}
+
 export function CashierTable({
   rows,
   onShowRemovals,
+  onShowCash,
 }: {
   rows: CashierReportRow[];
   onShowRemovals: (cashier: CashierReportRow["cashier"]) => void;
+  onShowCash: (cashier: CashierReportRow["cashier"]) => void;
 }) {
   return (
     <Table>
@@ -55,6 +77,7 @@ export function CashierTable({
         <TableRow>
           <TableHead>Kasir</TableHead>
           <TableHead>Selisih kas</TableHead>
+          <TableHead>Kas lain</TableHead>
           <TableHead className="text-right">Transaksi</TableHead>
           <TableHead className="text-right">Omzet bersih</TableHead>
           <TableHead className="text-right">Tunai bersih</TableHead>
@@ -71,7 +94,7 @@ export function CashierTable({
       <TableBody>
         {rows.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={13} className="h-24 text-center text-muted-foreground">
+            <TableCell colSpan={14} className="h-24 text-center text-muted-foreground">
               Tidak ada transaksi atau shift pada tanggal ini.
             </TableCell>
           </TableRow>
@@ -89,6 +112,9 @@ export function CashierTable({
                     <Badge variant="outline">{formatNumber(row.open_shift_count)} shift belum ditutup</Badge>
                   )}
                 </div>
+              </TableCell>
+              <TableCell>
+                <OtherCash row={row} onShow={() => onShowCash(row.cashier)} />
               </TableCell>
               <TableCell className={money}>{formatNumber(row.sales_count)}</TableCell>
               <TableCell className={`${money} font-medium`}>{formatRupiah(row.net_total)}</TableCell>

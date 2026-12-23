@@ -9,6 +9,8 @@ export interface CloseResult {
   difference: number;
   /** Ringkasan barang dihapus di shift ini; null kalau gagal dimuat. */
   removals: { removal_count: number; cancel_count: number; removal_total: number } | null;
+  /** Kas masuk/keluar di luar penjualan; null kalau gagal dimuat. */
+  otherCash: { in: number; out: number } | null;
 }
 
 /**
@@ -56,16 +58,17 @@ export function useShift(enabled: boolean) {
     async (countedCash: number, note?: string): Promise<CloseResult> => {
       if (!shift) throw new Error("Tidak ada shift yang terbuka.");
       const { data } = await api.closeShift(shift.id, countedCash, note);
-      const removals = await api
+      const summary = await api
         .shiftSummary(shift.id)
-        .then(({ data: summary }) => ({
+        .then((response) => response.data)
+        .catch(() => null);
+      return {
+        removals: summary && {
           removal_count: summary.removal_count,
           cancel_count: summary.cancel_count,
           removal_total: summary.removal_total,
-        }))
-        .catch(() => null);
-      return {
-        removals,
+        },
+        otherCash: summary && { in: summary.other_cash_in, out: summary.other_cash_out },
         expected_cash: data.expected_cash ?? 0,
         counted_cash: data.counted_cash ?? countedCash,
         difference: data.difference ?? 0,
