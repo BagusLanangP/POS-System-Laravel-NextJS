@@ -27,7 +27,7 @@ const COLUMNS: { key: string; label: string; className?: string }[] = [
   { key: "sku", label: "Kode", className: "hidden w-32 lg:table-cell" },
   { key: "name", label: "Barang" },
   { key: "price", label: "Harga", className: "w-32" },
-  { key: "qty", label: "Qty", className: "w-40" },
+  { key: "qty", label: "Qty", className: "w-36" },
   { key: "discount", label: "Diskon", className: "w-32" },
   { key: "subtotal", label: "Subtotal", className: "w-36" },
   { key: "remove", label: "", className: "w-14" },
@@ -45,13 +45,13 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
 
   // Lebar kolom tetap (table-fixed, diatur di <th>), supaya judul dan isi selalu sejajar dan
   // kolom tidak bergeser saat nama barang panjang atau harga promo muncul. Semua kolom rata
-  // kiri dan dipisah garis, seperti lembar kerja.
-  const cell = "border-r px-3 py-2.5 text-left last:border-r-0";
+  // kiri dan dipisah garis, seperti lembar kerja. Tinggi baris 40px (h-10) sama dengan jarak
+  // garis di baris pengisi.
+  const cell = "border-r px-3 py-0 text-left last:border-r-0";
   return (
     <table className="h-full w-full min-w-[680px] table-fixed text-base text-foreground">
-      {/* Judul gelap dengan teks putih: batas antara judul dan isi tetap jelas di monitor buram. */}
-      <thead className="sticky top-0 z-10 bg-zinc-800 text-sm text-white dark:bg-zinc-950">
-        <tr className="[&>th]:border-r [&>th]:border-white/30 [&>th]:px-3 [&>th]:py-2.5 [&>th]:text-left [&>th]:font-semibold [&>th:last-child]:border-r-0">
+      <thead className="sticky top-0 z-10 bg-green-800 text-sm text-white">
+        <tr className="[&>th]:border-r [&>th]:border-white/40 [&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-semibold [&>th:last-child]:border-r-0">
           {COLUMNS.map((column) => (
             <th key={column.key} className={column.className}>
               {column.label ? column.label : <span className="sr-only">Hapus</span>}
@@ -70,11 +70,11 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
             data-selected={item.productId === selectedId || undefined}
             onClick={(e) => onSelect(item.productId, !(e.target as HTMLElement).closest("input"))}
             className={cn(
-              // Baris belang (zebra) supaya mata tidak salah baris saat membaca harga di monitor buram.
-              "cursor-pointer border-b align-middle transition-colors even:bg-muted hover:bg-muted",
+              "h-10 cursor-pointer border-b align-middle hover:bg-muted",
               item.productId === selectedId &&
-                // Baris aktif cukup abu-abu lebih gelap dari zebra, dengan garis hitam di kiri.
-                "bg-zinc-300 font-semibold shadow-[inset_5px_0_0_var(--color-zinc-900)] even:bg-zinc-300 hover:bg-zinc-300 dark:bg-zinc-600 dark:shadow-[inset_5px_0_0_var(--color-white)] dark:even:bg-zinc-600 dark:hover:bg-zinc-600",
+                // Seperti sel terpilih di spreadsheet: biru muda dengan bingkai biru. Bingkainya
+                // tetap terlihat walau warna mudanya pudar di monitor toko.
+                "bg-blue-200 outline-2 -outline-offset-2 outline-blue-700 hover:bg-blue-200 dark:bg-blue-900 dark:outline-blue-400 dark:hover:bg-blue-900",
             )}
           >
             <td className={cn(cell, "hidden text-muted-foreground tabular-nums xl:table-cell")}>{index + 1}</td>
@@ -86,7 +86,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 {item.name}
               </div>
               {/* Layar sempit: kolom Kode disembunyikan, kode pindah ke bawah nama. */}
-              <div className="truncate font-mono text-xs text-muted-foreground lg:hidden">{item.sku}</div>
+              <div className="truncate font-mono text-xs lg:hidden">{item.sku}</div>
             </td>
             <td className={cn(cell, "tabular-nums")}>
               {formatRupiah(item.price)}
@@ -95,7 +95,8 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
               <div className="flex items-center gap-1">
                 <Button
                   variant="outline"
-                  size="icon"
+                  size="icon-sm"
+                  className="rounded-sm"
                   aria-label={`Kurangi ${item.name}`}
                   tabIndex={-1}
                   onClick={() => onQtyChange(item.productId, item.qty - 1)}
@@ -106,7 +107,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                   aria-label={`Jumlah ${item.name}`}
                   data-qty-input={item.productId}
                   inputMode="numeric"
-                  className="h-8 w-14 px-1 text-center text-base tabular-nums md:text-base"
+                  className="h-7 w-12 rounded-sm bg-background px-1 text-center text-base font-medium tabular-nums md:text-base dark:bg-background"
                   value={item.qty}
                   // Pilih seluruh angka saat diklik, supaya angka baru menggantikan yang lama.
                   // preventDefault di mouseup mencegah browser membatalkan pilihan itu.
@@ -123,7 +124,8 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                 />
                 <Button
                   variant="outline"
-                  size="icon"
+                  size="icon-sm"
+                  className="rounded-sm"
                   aria-label={`Tambah ${item.name}`}
                   tabIndex={-1}
                   onClick={() => onQtyChange(item.productId, item.qty + 1)}
@@ -134,21 +136,21 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
             </td>
             <td className={cn(cell, "tabular-nums")}>
               {item.discount ? (
-                <span className="font-semibold text-primary">−{formatRupiah(item.discount * item.qty)}</span>
+                <span className="font-medium text-green-800 dark:text-green-300">−{formatRupiah(item.discount * item.qty)}</span>
               ) : (
-                <span className="text-muted-foreground">—</span>
+                <span>—</span>
               )}
             </td>
-            <td className={cn(cell, "font-bold tabular-nums")}>
+            <td className={cn(cell, "font-semibold tabular-nums")}>
               {formatRupiah((item.price - (item.discount ?? 0)) * item.qty)}
             </td>
             <td className={cn(cell, "px-2")}>
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
                 aria-label={`Hapus ${item.name}`}
                 tabIndex={-1}
-                className="text-foreground/70 hover:text-destructive"
+                className="text-current hover:text-destructive"
                 onClick={() => onRemove(item.productId)}
               >
                 <Trash2Icon />
@@ -159,9 +161,13 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
         {/*
           Baris pengisi: tabel dan garis kolom selalu tampil sampai dasar, termasuk
           saat keranjang kosong. Bentuknya tidak berubah saat barang pertama masuk,
-          jadi tidak ada layout yang digambar ulang di tengah scan.
+          jadi tidak ada layout yang digambar ulang di tengah scan. Garis mendatarnya
+          digambar tiap 40px, jadi terlihat seperti baris kosong di spreadsheet.
         */}
-        <tr aria-hidden className="h-full">
+        <tr
+          aria-hidden
+          className="h-full bg-[repeating-linear-gradient(to_bottom,transparent_0_39px,var(--border)_39px_40px)]"
+        >
           {COLUMNS.map((column) => (
             <td key={column.key} className={cn("border-r last:border-r-0", column.className)} />
           ))}

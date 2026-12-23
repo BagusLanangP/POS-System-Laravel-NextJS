@@ -135,13 +135,13 @@ function ToolButton({ icon: Icon, label, shortcut, onClick, disabled, badge }: T
   return (
     <Button
       variant="outline"
-      className="relative h-16 w-20 flex-col gap-0.5 border-2 border-input bg-card px-1 text-xs font-semibold text-foreground"
+      className="relative h-9 gap-1.5 rounded-md bg-card px-2.5 text-sm font-normal text-foreground"
       disabled={disabled}
       onClick={onClick}
     >
-      <Icon className="size-5" />
+      <Icon className="size-4" />
       {label}
-      <Kbd className="h-4 bg-foreground text-[10px] font-semibold text-background">{shortcut}</Kbd>
+      <Kbd className="px-1.5 text-foreground">{shortcut}</Kbd>
       {badge ? (
         <Badge className="absolute -top-2 -right-2 h-5 min-w-5 px-1 tabular-nums">{badge}</Badge>
       ) : null}
@@ -565,7 +565,7 @@ function CashierScreen() {
                 autoComplete="off"
                 aria-label="Scan barcode"
                 placeholder="Scan barcode atau ketik kode lalu Enter (contoh: 3*8996001600146)"
-                className="h-14 border-2 pl-11 text-lg font-medium md:text-lg"
+                className="h-12 rounded-md pl-11 text-lg md:text-lg"
                 value={scan}
                 onChange={(e) => setScan(e.target.value)}
                 onKeyDown={onScanKeyDown}
@@ -577,24 +577,24 @@ function CashierScreen() {
             </div>
           </form>
 
-          {/* Panel total gelap dengan angka putih besar, seperti layar total di mesin kasir. */}
-          <div className="flex items-center justify-between gap-6 rounded-xl border-2 border-zinc-900 bg-zinc-900 px-4 py-2 text-white lg:min-w-[380px] dark:border-zinc-700 dark:bg-zinc-950">
-            <div className="text-sm text-zinc-300">
+          {/* Bingkai hijau senada dengan judul tabel. */}
+          <div className="flex items-center justify-between gap-6 rounded-md border-2 border-green-800 bg-card px-4 py-1 lg:min-w-[380px]">
+            <div className="text-sm text-muted-foreground">
               <div>Total belanja</div>
               <div className="text-xs">
                 {formatNumber(cart.items.length)} jenis · {formatNumber(cart.itemCount)} barang
               </div>
               {cart.discount > 0 && (
-                <div className="text-xs font-semibold text-emerald-400 tabular-nums">Hemat {formatRupiah(cart.discount)}</div>
+                <div className="text-xs font-semibold text-green-800 dark:text-green-300 tabular-nums">Hemat {formatRupiah(cart.discount)}</div>
               )}
             </div>
-            <div className="text-5xl font-bold tracking-tight tabular-nums">{formatRupiah(cart.total)}</div>
+            <div className="text-4xl font-bold tracking-tight tabular-nums">{formatRupiah(cart.total)}</div>
           </div>
         </div>
 
         <div
           className={cn(
-            "min-h-[240px] flex-1 overflow-auto rounded-xl border-2 bg-card",
+            "min-h-[240px] flex-1 overflow-auto rounded-md border bg-card",
             checkout && "pointer-events-none opacity-60",
           )}
         >
@@ -610,7 +610,7 @@ function CashierScreen() {
           />
         </div>
 
-        <div className="flex flex-wrap items-stretch gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <ToolButton icon={SearchIcon} label="Cari" shortcut="F2" disabled={!canSell} onClick={() => setSearchOpen(true)} />
           <ToolButton
             icon={Trash2Icon}
@@ -661,23 +661,15 @@ function CashierScreen() {
             disabled={!shift}
             onClick={() => setSalesOpen(true)}
           />
-          <div className="hidden items-center gap-3 px-2 text-xs text-muted-foreground xl:flex">
-            <span>
-              <Kbd>↑</Kbd> <Kbd>↓</Kbd> pilih
-            </span>
-            <span>
-              <Kbd>+</Kbd> <Kbd>−</Kbd> qty
-            </span>
-          </div>
           <Button
             size="lg"
-            className="ml-auto h-16 min-w-48 px-8 text-lg"
+            className="ml-auto h-11 min-w-40 rounded-md px-6 text-lg font-semibold"
             disabled={cart.items.length === 0 || !canSell}
             onClick={() => setPayOpen(true)}
           >
-            <BanknoteIcon className="size-6" />
+            <BanknoteIcon className="size-5" />
             Bayar
-            <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground">F9</Kbd>
+            <Kbd className="ml-1 bg-primary-foreground/20 px-1.5 font-semibold text-primary-foreground">F9</Kbd>
           </Button>
         </div>
       </div>
