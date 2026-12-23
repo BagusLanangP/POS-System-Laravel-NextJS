@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CartRemovalController;
+use App\Http\Controllers\Api\V1\CashCategoryController;
+use App\Http\Controllers\Api\V1\CashMovementController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\OutletController;
 use App\Http\Controllers\Api\V1\OutletPriceController;
@@ -56,6 +58,14 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/shifts', [ShiftController::class, 'store']);
         Route::post('/shifts/{shift}/close', [ShiftController::class, 'close']);
 
+        // Kas masuk/keluar di luar penjualan
+        Route::get('/cash-categories', [CashCategoryController::class, 'index']);
+        Route::post('/cash-categories', [CashCategoryController::class, 'store']);
+        Route::patch('/cash-categories/{cashCategory}', [CashCategoryController::class, 'update']);
+        Route::get('/shifts/{shift}/cash-movements', [CashMovementController::class, 'index']);
+        Route::post('/shifts/{shift}/cash-movements', [CashMovementController::class, 'store']);
+        Route::post('/cash-movements/{cashMovement}/cancel', [CashMovementController::class, 'cancel']);
+
         // Penjualan
         Route::get('/sales', [SaleController::class, 'index']);
         Route::post('/sales', [SaleController::class, 'store']);
@@ -69,6 +79,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/reports/daily-outlet', [ReportController::class, 'dailyOutlet']);
         Route::get('/reports/daily-cashier', [ReportController::class, 'dailyCashier']);
         Route::get('/reports/cart-removals', [ReportController::class, 'cartRemovals']);
+        Route::get('/reports/cash-movements', [ReportController::class, 'cashMovements']);
 
         // Log aktivitas (admin dan owner). Tidak ada edit/hapus per baris.
         Route::get('/audit-logs', [AuditLogController::class, 'index']);

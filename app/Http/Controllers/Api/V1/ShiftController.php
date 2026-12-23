@@ -31,6 +31,11 @@ class ShiftController extends Controller
 
         $summary = $this->shifts->summary($shift);
 
+        // Hitung buta: dari angka-angka ini kas seharusnya bisa dihitung.
+        if (Gate::denies('viewExpectedCash', $shift)) {
+            unset($summary['cash_in'], $summary['change_out'], $summary['totals_by_method']);
+        }
+
         return ApiResponse::success([
             ...$summary,
             'shift' => new ShiftResource($summary['shift']),
