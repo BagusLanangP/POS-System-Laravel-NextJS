@@ -423,7 +423,7 @@ function CashierScreen() {
       } else if (event.key === "F3") {
         event.preventDefault();
         focusSelectedQty();
-      } else if (event.key === "F6") {
+      } else if (event.altKey && event.code === "KeyK") {
         event.preventDefault();
         if (canRecordCash) setCashOpen(true);
       } else if (event.key === "F10") {
@@ -666,7 +666,7 @@ function CashierScreen() {
           <ToolButton
             icon={WalletIcon}
             label="Kas"
-            shortcut="F6"
+            shortcut="Alt+K"
             disabled={!canRecordCash}
             onClick={() => setCashOpen(true)}
           />
