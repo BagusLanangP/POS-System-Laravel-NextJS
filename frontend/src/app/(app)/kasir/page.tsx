@@ -453,12 +453,12 @@ function CashierScreen() {
   }, [anyDialogOpen, cart.items.length, canSell, canHold, heldFull, shift, canRecordCash, focusSelectedQty]);
 
   useEffect(() => {
-    if (!anyDialogOpen) focusScan();
-  }, [anyDialogOpen, focusScan]);
+    // Kolom scan nonaktif sampai gerai dan shift termuat; fokus baru bisa diberikan setelah itu.
+    if (!anyDialogOpen && outletId && canSell) focusScan();
+  }, [anyDialogOpen, outletId, canSell, focusScan]);
 
   return (
-    // kasir-contrast (globals.css): garis dan teks abu-abu lebih gelap untuk monitor toko.
-    <div className="kasir-contrast flex h-full flex-col">
+    <div className="flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
