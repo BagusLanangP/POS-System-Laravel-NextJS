@@ -115,6 +115,13 @@ const pengaturanGroup: NavGroupSpec = {
   ],
 };
 
+/** Menu halaman yang sedang dibuka: hijau tua, sama dengan kepala tabel kasir. */
+const activeClass =
+  "data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground";
+/** Grup yang terbuka cukup hijau muda karena anaknya yang disorot; saat sidebar diciutkan ikonnya yang disorot. */
+const openGroupClass =
+  "group-data-[collapsible=icon]:data-active:bg-sidebar-primary group-data-[collapsible=icon]:data-active:text-sidebar-primary-foreground";
+
 function initials(name: string): string {
   return name
     .split(/\s+/)
@@ -127,7 +134,12 @@ function NavItem({ item, pathname }: { item: NavEntry; pathname: string }) {
   return (
     <SidebarMenuItem>
       {item.ready ? (
-        <SidebarMenuButton tooltip={item.title} isActive={pathname.startsWith(item.href)} render={<Link href={item.href} />}>
+        <SidebarMenuButton
+          tooltip={item.title}
+          isActive={pathname.startsWith(item.href)}
+          className={activeClass}
+          render={<Link href={item.href} />}
+        >
           <item.icon />
           <span>{item.title}</span>
         </SidebarMenuButton>
@@ -163,6 +175,7 @@ function NavGroup({ group, pathname, role }: { group: NavGroupSpec; pathname: st
       <SidebarMenuButton
         tooltip={group.title}
         isActive={inGroup}
+        className={open ? openGroupClass : activeClass}
         aria-expanded={open}
         aria-controls={submenuId}
         onClick={() => setOpen((value) => !value)}
@@ -181,7 +194,11 @@ function NavGroup({ group, pathname, role }: { group: NavGroupSpec; pathname: st
                   <span className="ml-auto text-[10px] text-muted-foreground">Segera</span>
                 </SidebarMenuSubButton>
               ) : (
-                <SidebarMenuSubButton isActive={pathname === child.href} render={<Link href={child.href} />}>
+                <SidebarMenuSubButton
+                  isActive={pathname === child.href}
+                  className={activeClass}
+                  render={<Link href={child.href} />}
+                >
                   <span>{child.title}</span>
                 </SidebarMenuSubButton>
               )}
@@ -199,7 +216,7 @@ export function AppSidebar() {
   const { outlet } = useOutlet();
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      <SidebarHeader className="h-14 shrink-0 justify-center border-b border-sidebar-border py-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/kasir" />}>
@@ -231,7 +248,7 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
