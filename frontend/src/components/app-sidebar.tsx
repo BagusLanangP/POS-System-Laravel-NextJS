@@ -115,12 +115,11 @@ const pengaturanGroup: NavGroupSpec = {
   ],
 };
 
-/** Menu halaman yang sedang dibuka: hijau tua, sama dengan kepala tabel kasir. */
-const activeClass =
-  "data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground";
-/** Grup yang terbuka cukup hijau muda karena anaknya yang disorot; saat sidebar diciutkan ikonnya yang disorot. */
+/** Menu halaman yang sedang dibuka: abu-abu dengan garis tepi. */
+const activeClass = "data-active:font-semibold data-active:shadow-[inset_0_0_0_1px_var(--sidebar-border)]";
+/** Grup yang terbuka cukup ditebalkan karena anaknya yang disorot; saat sidebar diciutkan ikonnya yang disorot. */
 const openGroupClass =
-  "group-data-[collapsible=icon]:data-active:bg-sidebar-primary group-data-[collapsible=icon]:data-active:text-sidebar-primary-foreground";
+  "data-active:bg-transparent data-active:font-semibold group-data-[collapsible=icon]:data-active:bg-sidebar-accent group-data-[collapsible=icon]:data-active:shadow-[inset_0_0_0_1px_var(--sidebar-border)]";
 
 function initials(name: string): string {
   return name
@@ -216,7 +215,7 @@ export function AppSidebar() {
   const { outlet } = useOutlet();
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-14 shrink-0 justify-center border-b border-sidebar-border py-0">
+      <SidebarHeader className="h-14 shrink-0 justify-center py-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/kasir" />}>
