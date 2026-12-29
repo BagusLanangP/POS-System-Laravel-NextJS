@@ -93,6 +93,7 @@ const produkGroup: NavGroupSpec = {
     { title: "Daftar produk", href: "/produk", visible: isAdminLevel },
     { title: "Stok", href: "/produk/stok", visible: () => true },
     { title: "Barang masuk", href: "/produk/barang-masuk", visible: canManageStock },
+    { title: "Supplier", href: "/produk/supplier", visible: canManageStock },
     { title: "Stok opname", href: "/produk/opname", visible: canManageStock },
     { title: "Promo", href: "/produk/promo", visible: canManageStock },
   ],

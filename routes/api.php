@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\StockController;
 use App\Http\Controllers\Api\V1\StockMinimumController;
 use App\Http\Controllers\Api\V1\StockOpnameController;
 use App\Http\Controllers\Api\V1\StockReceiptController;
+use App\Http\Controllers\Api\V1\SupplierController;
 use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -43,6 +44,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/products/{product}/barcodes', [ProductBarcodeController::class, 'store']);
         Route::patch('/barcodes/{barcode}', [ProductBarcodeController::class, 'update']);
         Route::delete('/barcodes/{barcode}', [ProductBarcodeController::class, 'destroy']);
+
+        // Supplier. Tidak ada hapus: dihentikan dengan is_active = false.
+        Route::apiResource('suppliers', SupplierController::class)->only(['index', 'store', 'update']);
 
         // Harga per gerai
         Route::get('/outlets/{outlet}/prices', [OutletPriceController::class, 'index']);

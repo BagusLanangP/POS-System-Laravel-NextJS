@@ -382,8 +382,26 @@ export interface StockMovement {
   created_at: string;
 }
 
+export interface Supplier {
+  id: number;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  note: string | null;
+  is_active: boolean;
+}
+
+export interface SupplierBody {
+  name: string;
+  phone: string | null;
+  address: string | null;
+  note: string | null;
+}
+
 export interface StockReceipt {
   id: number;
+  /** null = tanpa supplier, atau penerimaan lama yang hanya punya nama. */
+  supplier_id: number | null;
   supplier_name: string | null;
   document_no: string | null;
   note: string | null;
@@ -633,6 +651,10 @@ export const api = {
     request<StockMovement[]>("GET", `/outlets/${outletId}/stock/movements`, { query: { ...q } }),
   initializeStock: (outletId: number, items: { product_id: number; qty: number; unit_cost?: number }[]) =>
     request<unknown>("POST", `/outlets/${outletId}/stock/initial`, { body: { items } }),
+  suppliers: () => request<Supplier[]>("GET", "/suppliers"),
+  createSupplier: (body: SupplierBody) => request<Supplier>("POST", "/suppliers", { body }),
+  updateSupplier: (id: number, body: Partial<SupplierBody & { is_active: boolean }>) =>
+    request<Supplier>("PATCH", `/suppliers/${id}`, { body }),
   stockReceipts: (outletId: number, q: { page?: number; per_page?: number }) =>
     request<StockReceipt[]>("GET", `/outlets/${outletId}/stock/receipts`, { query: { ...q } }),
   stockReceipt: (outletId: number, id: number) =>
@@ -640,7 +662,7 @@ export const api = {
   createStockReceipt: (
     outletId: number,
     body: {
-      supplier_name?: string;
+      supplier_id?: number;
       document_no?: string;
       note?: string;
       items: { product_id: number; qty: number; unit_cost: number }[];

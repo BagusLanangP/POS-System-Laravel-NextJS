@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\StockBalance;
 use App\Models\StockMovement;
 use App\Models\StockReceipt;
+use App\Models\Supplier;
 use App\Services\StockReceiptService;
 
 beforeEach(function () {
@@ -29,10 +30,11 @@ it('creates a receipt, movements, updated avg_cost and an audit entry', function
     $p1 = Product::factory()->create(['sku' => 'P-1']);
     $p2 = Product::factory()->create(['sku' => 'P-2']);
     ($this->seed)($p1, 10, 4000);
+    $supplier = Supplier::factory()->create(['name' => 'PT Sumber']);
     $user = actingAsRole(Role::StoreHead, $this->outlet);
 
     $response = $this->postJson($this->receiptsUrl, [
-        'supplier_name' => 'PT Sumber',
+        'supplier_id' => $supplier->id,
         'document_no' => 'SJ-001',
         'items' => [
             ['product_id' => $p1->id, 'qty' => 20, 'unit_cost' => 4600],
@@ -41,6 +43,7 @@ it('creates a receipt, movements, updated avg_cost and an audit entry', function
     ])
         ->assertCreated()
         ->assertJsonPath('message', 'Penerimaan barang disimpan.')
+        ->assertJsonPath('data.supplier_id', $supplier->id)
         ->assertJsonPath('data.supplier_name', 'PT Sumber')
         ->assertJsonPath('data.document_no', 'SJ-001')
         ->assertJsonPath('data.total_cost', 122000)
@@ -84,6 +87,41 @@ it('creates a receipt, movements, updated avg_cost and an audit entry', function
         ]);
 });
 
+it('rejects unknown and inactive suppliers', function () {
+    $p1 = Product::factory()->create();
+    $inactive = Supplier::factory()->inactive()->create();
+    actingAsRole(Role::StoreHead, $this->outlet);
+
+    foreach ([$inactive->id, 999999] as $supplierId) {
+        $this->postJson($this->receiptsUrl, [
+            'supplier_id' => $supplierId,
+            'items' => [['product_id' => $p1->id, 'qty' => 1, 'unit_cost' => 100]],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['errors' => ['supplier_id']]]);
+    }
+
+    expect(StockReceipt::count())->toBe(0);
+});
+
+it('keeps the supplier name on old receipts after a rename', function () {
+    $p1 = Product::factory()->create();
+    $supplier = Supplier::factory()->create(['name' => 'Nama Lama']);
+    actingAsRole(Role::StoreHead, $this->outlet);
+
+    $id = $this->postJson($this->receiptsUrl, [
+        'supplier_id' => $supplier->id,
+        'items' => [['product_id' => $p1->id, 'qty' => 1, 'unit_cost' => 100]],
+    ])->assertCreated()->json('data.id');
+
+    $this->patchJson("/api/v1/suppliers/{$supplier->id}", ['name' => 'Nama Baru'])->assertOk();
+
+    $this->getJson("{$this->receiptsUrl}/{$id}")
+        ->assertOk()
+        ->assertJsonPath('data.supplier_id', $supplier->id)
+        ->assertJsonPath('data.supplier_name', 'Nama Lama');
+});
+
 it('requires unit_cost on every row', function () {
     $p1 = Product::factory()->create();
     $p2 = Product::factory()->create();
@@ -106,7 +144,7 @@ it('validates header lengths, items and duplicates', function () {
     actingAsRole(Role::Admin);
 
     $this->postJson($this->receiptsUrl, [
-        'supplier_name' => str_repeat('a', 151),
+        'supplier_name' => 'Teks bebas',
         'document_no' => str_repeat('b', 101),
         'note' => str_repeat('c', 1001),
         'items' => [
@@ -170,11 +208,11 @@ it('lists and shows receipts of the outlet only', function () {
     $user = actingAsRole(Role::Admin);
     $service = app(StockReceiptService::class);
 
-    $first = $service->create($this->outlet, ['supplier_name' => 'A'], [
+    $first = $service->create($this->outlet, ['supplier_id' => Supplier::factory()->create(['name' => 'A'])->id], [
         ['product_id' => $p1->id, 'qty' => 1, 'unit_cost' => 100],
     ]);
     $this->travel(1)->minutes();
-    $second = $service->create($this->outlet, ['supplier_name' => 'B'], [
+    $second = $service->create($this->outlet, ['supplier_id' => Supplier::factory()->create(['name' => 'B'])->id], [
         ['product_id' => $p1->id, 'qty' => 2, 'unit_cost' => 100],
     ]);
     $foreign = $service->create($other, [], [

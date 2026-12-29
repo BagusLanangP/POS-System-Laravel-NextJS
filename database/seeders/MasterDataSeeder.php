@@ -11,6 +11,7 @@ use App\Models\Outlet;
 use App\Models\OutletPrice;
 use App\Models\Product;
 use App\Models\ProductBarcode;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\StockReceiptService;
 use App\Services\StockService;
@@ -113,7 +114,7 @@ class MasterDataSeeder extends Seeder
 
             // 48 x 3.500 + 24 x 3.800 = 259.200 / 72 = modal rata-rata 3.600.
             $receipts->create($outlet, [
-                'supplier_name' => 'CV Sumber Minuman',
+                'supplier_id' => Supplier::query()->create(['name' => 'CV Sumber Minuman'])->id,
                 'document_no' => 'SJ-DEMO-0001',
                 'note' => 'Data demo',
             ], [
