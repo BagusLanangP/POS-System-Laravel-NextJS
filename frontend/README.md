@@ -61,6 +61,8 @@ Menu Log aktivitas dan sebagian halaman Pengaturan masih "segera".
   rata-rata, nilai stok, total nilai stok, dan tombol **Isi stok awal** untuk produk yang belum punya stok.
 - **Barang masuk:** scan atau cari produk, isi qty dan harga beli per satuan, lalu simpan
   penerimaan (supplier, nomor faktur, catatan opsional). Riwayat penerimaan ada di bawahnya.
+  Supplier dipilih dari daftar; yang belum ada bisa ditambah lewat tombol **Supplier baru**.
+- **Supplier** (`/produk/supplier`): tambah, ubah, dan nonaktifkan supplier. Untuk admin, owner, dan kepala toko.
 - **Stok opname:** scan atau cari produk, isi hasil hitung, beri alasan, lalu simpan. Selisih di
   layar hanya perkiraan; angka final dihitung server.
 - Stok tidak pernah menghalangi penjualan: produk bersetok 0 atau minus tetap bisa dijual di kasir.

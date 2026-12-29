@@ -15,6 +15,7 @@ use App\Repositories\Contracts\ReportRepositoryInterface;
 use App\Repositories\Contracts\SaleRepositoryInterface;
 use App\Repositories\Contracts\ShiftRepositoryInterface;
 use App\Repositories\Contracts\StockRepositoryInterface;
+use App\Repositories\Contracts\SupplierRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Repositories\Eloquent\AuditLogRepository;
 use App\Repositories\Eloquent\CartRemovalRepository;
@@ -29,6 +30,7 @@ use App\Repositories\Eloquent\ReportRepository;
 use App\Repositories\Eloquent\SaleRepository;
 use App\Repositories\Eloquent\ShiftRepository;
 use App\Repositories\Eloquent\StockRepository;
+use App\Repositories\Eloquent\SupplierRepository;
 use App\Repositories\Eloquent\UserRepository;
 use Illuminate\Support\ServiceProvider;
 
@@ -51,6 +53,7 @@ class RepositoryServiceProvider extends ServiceProvider
         SaleRepositoryInterface::class => SaleRepository::class,
         ShiftRepositoryInterface::class => ShiftRepository::class,
         StockRepositoryInterface::class => StockRepository::class,
+        SupplierRepositoryInterface::class => SupplierRepository::class,
         UserRepositoryInterface::class => UserRepository::class,
     ];
 }

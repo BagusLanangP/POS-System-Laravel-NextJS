@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2Icon, Trash2Icon } from "lucide-react";
+import { Loader2Icon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { RupiahInput } from "@/components/kasir/rupiah-input";
 import { ProductPicker } from "@/components/stok/product-picker";
 import { ReceiptDetailDialog } from "@/components/stok/receipt-detail-dialog";
+import { SupplierSheet } from "@/components/supplier/supplier-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, ApiError, type Product, type StockReceipt } from "@/lib/api";
+import { api, ApiError, type Product, type StockReceipt, type Supplier } from "@/lib/api";
 import { formatNumber, formatRupiah } from "@/lib/format";
 
 const MAX_ROWS = 500;
@@ -37,10 +39,16 @@ interface HistoryState {
 interface ReceiptTabProps {
   outletId: number;
   canManage: boolean;
+  /** Berubah setiap kali halaman dibuka lagi: daftar supplier dimuat ulang. */
+  refreshToken: number;
 }
 
-export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
-  const [supplier, setSupplier] = useState("");
+export function ReceiptTab({ outletId, canManage, refreshToken }: ReceiptTabProps) {
+  const [supplierId, setSupplierId] = useState("");
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [supplierLoadFailed, setSupplierLoadFailed] = useState(false);
+  const [supplierReload, setSupplierReload] = useState(0);
+  const [supplierSheetOpen, setSupplierSheetOpen] = useState(false);
   const [documentNo, setDocumentNo] = useState("");
   const [note, setNote] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
@@ -74,6 +82,26 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
       cancelled = true;
     };
   }, [key, outletId, page]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .suppliers()
+      .then(({ data }) => {
+        if (cancelled) return;
+        setSuppliers(data);
+        setSupplierLoadFailed(false);
+      })
+      .catch(() => {
+        if (!cancelled) setSupplierLoadFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshToken, supplierReload]);
+
+  // Supplier yang sudah terpilih tetap terlihat walau baru dinonaktifkan; server yang menolaknya.
+  const supplierOptions = suppliers.filter((s) => s.is_active || String(s.id) === supplierId);
 
   useEffect(() => {
     rowsRef.current = rows;
@@ -121,7 +149,7 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
     try {
       const submitted = rows.map((r) => ({ product_id: r.product_id, qty: r.qty, unit_cost: r.cost }));
       await api.createStockReceipt(outletId, {
-        ...(supplier.trim() ? { supplier_name: supplier.trim() } : {}),
+        ...(supplierId ? { supplier_id: Number(supplierId) } : {}),
         ...(documentNo.trim() ? { document_no: documentNo.trim() } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
         items: submitted,
@@ -130,7 +158,7 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
       // Hanya baris yang benar-benar terkirim yang dibuang; produk yang baru di-scan saat menyimpan tetap ada.
       const sent = new Set(submitted.map((i) => i.product_id));
       if (rowsRef.current.every((r) => sent.has(r.product_id))) {
-        setSupplier("");
+        setSupplierId("");
         setDocumentNo("");
         setNote("");
       }
@@ -168,20 +196,39 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
       <section className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="grid gap-1.5">
-            <Label htmlFor="receipt-supplier">Nama supplier</Label>
-            <Input
-              id="receipt-supplier"
-              maxLength={150}
-              disabled={busy}
-              value={supplier}
-              onChange={(e) => {
-                setSupplier(e.target.value);
-                setUncertain(false);
-              }}
-            />
-            {serverErrors.supplier_name && (
-              <p className="text-sm text-destructive">{serverErrors.supplier_name[0]}</p>
+            <Label htmlFor="receipt-supplier">Supplier (opsional)</Label>
+            <div className="flex gap-2">
+              <NativeSelect
+                id="receipt-supplier"
+                className="min-w-0 flex-1"
+                disabled={busy}
+                value={supplierId}
+                onChange={(e) => {
+                  setSupplierId(e.target.value);
+                  setUncertain(false);
+                }}
+              >
+                <option value="">Tanpa supplier</option>
+                {supplierOptions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.is_active ? s.name : `${s.name} (nonaktif)`}
+                  </option>
+                ))}
+              </NativeSelect>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setSupplierSheetOpen(true)}>
+                <PlusIcon />
+                Supplier baru
+              </Button>
+            </div>
+            {supplierLoadFailed && (
+              <p className="text-sm text-destructive">
+                Daftar supplier gagal dimuat.{" "}
+                <button type="button" className="underline" onClick={() => setSupplierReload((t) => t + 1)}>
+                  Coba lagi
+                </button>
+              </p>
             )}
+            {serverErrors.supplier_id && <p className="text-sm text-destructive">{serverErrors.supplier_id[0]}</p>}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="receipt-doc">Nomor faktur / surat jalan (opsional)</Label>
@@ -414,6 +461,18 @@ export function ReceiptTab({ outletId, canManage }: ReceiptTabProps) {
         )}
       </section>
 
+      <SupplierSheet
+        open={supplierSheetOpen}
+        onOpenChange={setSupplierSheetOpen}
+        supplier={null}
+        onSaved={(created) => {
+          setSuppliers((prev) =>
+            [...prev, created].sort((a, b) => a.name.localeCompare(b.name, "id", { sensitivity: "base" })),
+          );
+          setSupplierId(String(created.id));
+          setUncertain(false);
+        }}
+      />
       <ReceiptDetailDialog open={detailOpen} onOpenChange={setDetailOpen} outletId={outletId} receiptId={detailId} />
     </div>
   );

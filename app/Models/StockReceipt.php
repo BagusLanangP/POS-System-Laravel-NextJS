@@ -19,6 +19,7 @@ class StockReceipt extends Model
      */
     protected $fillable = [
         'outlet_id',
+        'supplier_id',
         'supplier_name',
         'document_no',
         'note',

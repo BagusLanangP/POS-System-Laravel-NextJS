@@ -6,6 +6,8 @@ use App\DTOs\StockLine;
 use App\Enums\StockMovementType;
 use App\Models\Outlet;
 use App\Models\StockReceipt;
+use App\Models\Supplier;
+use App\Repositories\Contracts\SupplierRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
@@ -19,12 +21,13 @@ class StockReceiptService
     public function __construct(
         private readonly StockService $stock,
         private readonly AuditService $audit,
+        private readonly SupplierRepositoryInterface $suppliers,
     ) {}
 
     /**
      * Simpan penerimaan barang. Dokumen, mutasi, dan audit tersimpan bersama, atau tidak sama sekali.
      *
-     * @param  array{supplier_name?: ?string, document_no?: ?string, note?: ?string}  $header
+     * @param  array{supplier_id?: ?int, document_no?: ?string, note?: ?string}  $header
      * @param  list<array{product_id: int, qty: int, unit_cost: int}>  $items
      */
     public function create(Outlet $outlet, array $header, array $items): StockReceipt
@@ -37,10 +40,15 @@ class StockReceiptService
                 $lines[] = new StockLine($item['product_id'], StockMovementType::Receive, $item['qty'], $item['unit_cost']);
             }
 
+            /** @var ?Supplier $supplier */
+            $supplier = isset($header['supplier_id']) ? $this->suppliers->findOrFail($header['supplier_id']) : null;
+
             // Append-only (trigger DB): total_cost dihitung sebelum INSERT, tidak di-update.
             $receipt = StockReceipt::query()->create([
                 'outlet_id' => $outlet->id,
-                'supplier_name' => $header['supplier_name'] ?? null,
+                'supplier_id' => $supplier?->id,
+                // Salinan nama saat ini: riwayat tidak berubah kalau supplier diganti nama.
+                'supplier_name' => $supplier?->name,
                 'document_no' => $header['document_no'] ?? null,
                 'note' => $header['note'] ?? null,
                 'total_cost' => $totalCost,

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Stock;
 
 use App\Models\StockBalance;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreStockReceiptRequest extends FormRequest
 {
@@ -18,7 +19,9 @@ class StoreStockReceiptRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'supplier_name' => ['nullable', 'string', 'max:150'],
+            'supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')->where('is_active', true)],
+            // Dulu teks bebas. Ditolak, bukan diabaikan, supaya layar versi lama tidak kehilangan isian diam-diam.
+            'supplier_name' => ['prohibited'],
             'document_no' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1', 'max:'.InitializeStockRequest::MAX_ROWS],
@@ -30,12 +33,23 @@ class StoreStockReceiptRequest extends FormRequest
     }
 
     /**
-     * @return array{supplier_name: ?string, document_no: ?string, note: ?string}
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'supplier_id.exists' => 'Supplier tidak ditemukan atau sudah nonaktif.',
+            'supplier_name.prohibited' => 'Supplier sekarang dipilih dari daftar. Muat ulang halaman.',
+        ];
+    }
+
+    /**
+     * @return array{supplier_id: ?int, document_no: ?string, note: ?string}
      */
     public function receiptHeader(): array
     {
         return [
-            'supplier_name' => $this->validated('supplier_name'),
+            'supplier_id' => $this->filled('supplier_id') ? $this->integer('supplier_id') : null,
             'document_no' => $this->validated('document_no'),
             'note' => $this->validated('note'),
         ];

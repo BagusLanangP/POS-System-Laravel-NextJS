@@ -28,6 +28,7 @@ class StockReceiptResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'supplier_id' => $this->supplier_id,
             'supplier_name' => $this->supplier_name,
             'document_no' => $this->document_no,
             'note' => $this->note,
