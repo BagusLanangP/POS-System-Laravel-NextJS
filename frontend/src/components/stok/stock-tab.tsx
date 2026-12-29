@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2Icon, SearchIcon } from "lucide-react";
+import { Loader2Icon, PencilIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 import { toTree } from "@/components/kategori/category-tree";
 import { InitialStockDialog } from "@/components/stok/initial-stock-dialog";
@@ -120,7 +120,7 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
 
   const meta = list.meta;
   const showCost = list.rows.some((r) => r.avg_cost !== undefined);
-  const colSpan = 8 + (showCost ? 2 : 0) + (canManage ? 2 : 0);
+  const colSpan = 6 + (showCost ? 2 : 0) + (canManage ? 2 : 0);
   const pageSelected = list.rows.length > 0 && list.rows.every((r) => selected.has(r.product_id));
 
   function toggle(rows: StockBalance[], checked: boolean) {
@@ -138,14 +138,22 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 text-foreground">
-      <StockViewTabs
-        value={view}
-        counts={meta?.status_counts}
-        onChange={(next) => {
-          setView(next);
-          setPage(1);
-        }}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <StockViewTabs
+          value={view}
+          counts={meta?.status_counts}
+          onChange={(next) => {
+            setView(next);
+            setPage(1);
+          }}
+        />
+        {meta?.total_stock_value !== undefined && (
+          <div className="text-sm text-muted-foreground">
+            Total nilai stok{" "}
+            <span className="font-semibold text-foreground tabular-nums">{formatRupiah(meta.total_stock_value)}</span>
+          </div>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-60 flex-1">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -187,12 +195,6 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
             </option>
           ))}
         </NativeSelect>
-        {meta?.total_stock_value !== undefined && (
-          <div className="ml-auto text-sm text-muted-foreground">
-            Total nilai stok{" "}
-            <span className="font-semibold text-foreground tabular-nums">{formatRupiah(meta.total_stock_value)}</span>
-          </div>
-        )}
       </div>
 
       {list.error && !loading ? (
@@ -203,15 +205,16 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
           </Button>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
+        <div className="min-h-0 flex-1 overflow-auto rounded-lg border [&_[data-slot=table-container]]:overflow-visible">
           <Table>
-            <TableHeader>
+            {/* Judul kolom tetap terlihat saat digulir; garisnya memakai shadow karena border tabel ikut tergulir. */}
+            <TableHeader className="sticky top-0 z-10 bg-muted shadow-[inset_0_-1px_0_var(--border)]">
               <TableRow>
                 {canManage && (
                   <TableHead className="w-10">
                     <input
                       type="checkbox"
-                      className="size-4 align-middle"
+                      className="size-4 align-middle accent-primary dark:scheme-dark"
                       aria-label="Pilih semua di halaman ini"
                       checked={pageSelected}
                       disabled={loading || list.rows.length === 0}
@@ -219,21 +222,19 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
                     />
                   </TableHead>
                 )}
-                <TableHead>SKU</TableHead>
-                <TableHead>Nama</TableHead>
-                <TableHead>Satuan</TableHead>
+                <TableHead>Barang</TableHead>
                 <TableHead className="text-right">Stok</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead className="pl-6">Status</TableHead>
                 <TableHead className="text-right">Laku</TableHead>
                 <TableHead className="text-right">Cukup untuk</TableHead>
-                <TableHead>Terakhir dicek</TableHead>
+                <TableHead className="pl-6">Terakhir dicek</TableHead>
                 {showCost && (
                   <>
                     <TableHead className="text-right">Modal rata-rata</TableHead>
                     <TableHead className="text-right">Nilai stok</TableHead>
                   </>
                 )}
-                {canManage && <TableHead />}
+                {canManage && <TableHead className="pl-6">Batas</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -284,23 +285,29 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
-                          className="size-4 align-middle"
+                          className="size-4 align-middle accent-primary dark:scheme-dark"
                           aria-label={`Pilih ${row.name}`}
                           checked={selected.has(row.product_id)}
                           onChange={(e) => toggle([row], e.target.checked)}
                         />
                       </TableCell>
                     )}
-                    <TableCell className="font-mono text-xs">{row.sku}</TableCell>
-                    <TableCell className="font-medium">{row.name}</TableCell>
-                    <TableCell>{row.unit}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      <span className={row.is_negative ? "font-semibold text-destructive" : undefined}>{formatNumber(row.qty)}</span>
+                    <TableCell className="w-full max-w-0 min-w-48 py-1.5 leading-tight">
+                      <div className="truncate font-medium" title={row.name}>
+                        {row.name}
+                      </div>
+                      <div className="font-mono text-xs text-muted-foreground">{row.sku}</div>
                     </TableCell>
-                    <TableCell>{row.status && <StockStatusBadge status={row.status} />}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      <span className={row.is_negative ? "font-semibold text-destructive" : "font-semibold"}>{formatNumber(row.qty)}</span>{" "}
+                      <span className="text-muted-foreground">{row.unit}</span>
+                    </TableCell>
+                    <TableCell className="pl-6">{row.status && <StockStatusBadge status={row.status} />}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatDailySales(row.daily_sales)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatDaysLeft(row.days_left)}</TableCell>
-                    <TableCell>{formatLastCounted(row.last_counted_at)}</TableCell>
+                    <TableCell className={row.last_counted_at ? "pl-6" : "pl-6 text-muted-foreground"}>
+                      {formatLastCounted(row.last_counted_at)}
+                    </TableCell>
                     {showCost && (
                       <>
                         <TableCell className="text-right tabular-nums">
@@ -312,19 +319,8 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
                       </>
                     )}
                     {canManage && (
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setMinimumFor(row);
-                            setMinimumOpen(true);
-                          }}
-                        >
-                          {row.min_qty ? `Batas ${formatNumber(row.min_qty)}` : "Atur batas"}
-                        </Button>
-                        {row.has_movements === false && (
+                      <TableCell className="pl-4">
+                        {row.has_movements === false ? (
                           <Button
                             variant="outline"
                             size="sm"
@@ -335,6 +331,21 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
                             }}
                           >
                             Isi stok awal
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className={row.min_qty ? "tabular-nums" : "font-normal text-muted-foreground"}
+                            aria-label={`Ubah batas ${row.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setMinimumFor(row);
+                              setMinimumOpen(true);
+                            }}
+                          >
+                            {row.min_qty ? formatNumber(row.min_qty) : "Otomatis"}
+                            <PencilIcon />
                           </Button>
                         )}
                       </TableCell>
@@ -347,44 +358,48 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
         </div>
       )}
 
-      {selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted p-3 text-sm">
-          <span className="font-medium">{formatNumber(selected.size)} barang dipilih</span>
-          <div className="ml-auto flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setSelected(new Map())}>
-              Kosongkan
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                onCreateOpname([...selected.values()]);
-                setSelected(new Map());
-              }}
-            >
-              Buat opname
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {meta && meta.total > 0 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            {formatNumber(meta.total)} produk · Hal. {meta.current_page} dari {meta.last_page}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>
-              Sebelumnya
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={loading || page >= meta.last_page}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Berikutnya
-            </Button>
-          </div>
+      {/* Satu baris tetap: pilihan di kiri, halaman di kanan, supaya tabel tidak bergeser saat barang dicentang. */}
+      {((meta && meta.total > 0) || selected.size > 0) && (
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+          {selected.size > 0 ? (
+            <div className="flex items-center gap-2">
+              <span className="mr-1 font-medium text-foreground">{formatNumber(selected.size)} barang dipilih</span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  onCreateOpname([...selected.values()]);
+                  setSelected(new Map());
+                }}
+              >
+                Buat opname
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
+                Batal pilih
+              </Button>
+            </div>
+          ) : (
+            <span>
+              {formatNumber(meta?.total ?? 0)} barang{canManage && " · Centang untuk membuat opname"}
+            </span>
+          )}
+          {meta && meta.last_page > 1 && (
+            <div className="flex items-center gap-2">
+              <span className="mr-1">
+                Hal. {meta.current_page} dari {meta.last_page}
+              </span>
+              <Button variant="outline" size="sm" disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>
+                Sebelumnya
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading || page >= meta.last_page}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Berikutnya
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

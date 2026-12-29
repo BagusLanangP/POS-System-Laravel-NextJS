@@ -11,20 +11,20 @@ export const ATTENTION: StockStatus[] = ["negative", "out", "critical"];
 const STATUS: Record<StockStatus, { label: string; className: string; hint: string }> = {
   negative: {
     label: "Minus",
-    className: "bg-destructive text-white",
+    className: "border-transparent bg-destructive text-white",
     hint: "Stok di bawah 0: ada barang masuk yang belum dicatat atau salah scan",
   },
-  out: { label: "Habis", className: "bg-destructive/10 text-destructive dark:bg-destructive/20", hint: "Stok 0 dan masih dijual" },
+  out: { label: "Habis", className: "border-transparent bg-destructive/10 text-destructive dark:bg-destructive/20", hint: "Stok 0 dan masih dijual" },
   critical: {
     label: "Kritis",
-    className: "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200",
+    className: "border-transparent bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200",
     hint: "Stok hanya cukup untuk 7 hari atau kurang, atau di bawah batas",
   },
   idle: { label: "Tidak bergerak", className: "border-border text-foreground", hint: "Ada stok, tetapi tidak terjual selama 60 hari" },
   empty: { label: "Kosong", className: "border-border text-muted-foreground", hint: "Stok 0 dan tidak dijual lagi" },
   safe: {
     label: "Aman",
-    className: "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200",
+    className: "border-transparent bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200",
     hint: "Stok cukup",
   },
 };
@@ -58,7 +58,7 @@ export function StockViewTabs({ value, counts, onChange }: StockViewTabsProps) {
   };
 
   return (
-    <div role="group" aria-label="Status stok" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Status stok" className="flex max-w-full divide-x divide-border overflow-x-auto rounded-lg border">
       {VIEWS.map((view) => {
         const total = count(view.value);
         const active = view.value === value;
@@ -68,13 +68,22 @@ export function StockViewTabs({ value, counts, onChange }: StockViewTabsProps) {
             type="button"
             aria-pressed={active}
             className={cn(
-              "flex h-8 items-center gap-2 rounded-lg border px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              "flex h-9 shrink-0 items-center gap-2 px-3 text-sm outline-none first:rounded-l-lg last:rounded-r-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+              active ? "bg-primary font-medium text-primary-foreground" : "hover:bg-muted",
             )}
             onClick={() => onChange(view.value)}
           >
             {view.label}
-            {total !== null && <span className="font-semibold tabular-nums">{formatNumber(total)}</span>}
+            {total !== null && (
+              <span
+                className={cn(
+                  "min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-semibold tabular-nums",
+                  active ? "bg-primary-foreground/20" : "bg-muted",
+                )}
+              >
+                {formatNumber(total)}
+              </span>
+            )}
           </button>
         );
       })}

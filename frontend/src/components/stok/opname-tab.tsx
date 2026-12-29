@@ -218,42 +218,47 @@ export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: Op
   const hasEmptyCount = rows.some((r) => r.counted === "");
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-6 overflow-y-auto text-foreground">
+    // Lebar dibatasi supaya kolom hitung tidak jauh dari nama barangnya.
+    <div className="-m-1 flex h-full min-h-0 flex-col gap-8 overflow-y-auto p-1 text-foreground *:w-full *:max-w-5xl">
       <section className="grid gap-4">
-        <div className="grid gap-1.5">
-          <Label htmlFor="opname-reason">Alasan</Label>
-          <Input
-            id="opname-reason"
-            maxLength={255}
-            disabled={busy}
-            placeholder="Mis. hitung fisik akhir bulan"
-            value={reason}
-            onChange={(e) => {
-              setReason(e.target.value);
-              setUncertain(false);
-            }}
-          />
-          {serverErrors.reason && <p className="text-sm text-destructive">{serverErrors.reason[0]}</p>}
-        </div>
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="opname-reason">Alasan</Label>
+            <Input
+              id="opname-reason"
+              maxLength={255}
+              disabled={busy}
+              placeholder="Mis. hitung fisik akhir bulan"
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setUncertain(false);
+              }}
+            />
+            {serverErrors.reason && <p className="text-sm text-destructive">{serverErrors.reason[0]}</p>}
+          </div>
 
-        <ProductPicker onPick={addProduct} autoFocus disabled={busy} />
+          <div className="grid gap-1.5">
+            <span className="text-sm leading-none font-medium">Tambah barang</span>
+            <ProductPicker onPick={addProduct} autoFocus disabled={busy} />
+          </div>
+        </div>
 
         <div className="overflow-auto rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>SKU</TableHead>
-                <TableHead>Nama</TableHead>
-                <TableHead>Satuan</TableHead>
-                <TableHead className="w-36 text-right">Hasil hitung</TableHead>
+                <TableHead>Barang</TableHead>
+                <TableHead className="w-44 text-right">Hasil hitung</TableHead>
+                <TableHead className="w-16">Satuan</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-20 text-center text-muted-foreground">
-                    Scan atau cari produk untuk menambah baris.
+                  <TableCell colSpan={4} className="h-20 text-center text-muted-foreground">
+                    Scan atau cari barang di atas, atau centang barang di halaman Stok.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -263,13 +268,12 @@ export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: Op
                     rowError(index, "counted_qty") ?? (n !== null && n > MAX_QTY ? "Maksimal 1.000.000." : null);
                   const productError = rowError(index, "product_id");
                   return (
-                    <TableRow key={r.product_id} className="align-top">
-                      <TableCell className="font-mono text-xs">{r.sku}</TableCell>
+                    <TableRow key={r.product_id}>
                       <TableCell>
                         <div className="font-medium">{r.name}</div>
+                        <div className="font-mono text-xs text-muted-foreground">{r.sku}</div>
                         {productError && <p className="text-xs text-destructive">{productError}</p>}
                       </TableCell>
-                      <TableCell>{r.unit}</TableCell>
                       <TableCell className="text-right">
                         <Input
                           ref={(el) => {
@@ -291,6 +295,7 @@ export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: Op
                           <p className="mt-1 text-xs font-medium text-destructive">Periksa lagi hitungan ini</p>
                         )}
                       </TableCell>
+                      <TableCell className="text-muted-foreground">{r.unit}</TableCell>
                       <TableCell>
                         <Button
                           type="button"
@@ -337,7 +342,7 @@ export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: Op
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-muted-foreground">
-            {formatNumber(rows.length)} produk
+            {formatNumber(rows.length)} barang
             {hasEmptyCount && " · Isi semua hasil hitung untuk menyimpan"}
             {" · Selisih tampil setelah disimpan"}
           </div>
@@ -374,8 +379,7 @@ export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: Op
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>SKU</TableHead>
-                  <TableHead>Nama</TableHead>
+                  <TableHead>Barang</TableHead>
                   <TableHead className="text-right">Stok sistem</TableHead>
                   <TableHead className="text-right">Hasil hitung</TableHead>
                   <TableHead className="text-right">Selisih</TableHead>
@@ -385,8 +389,10 @@ export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: Op
               <TableBody>
                 {(result.items ?? []).map((item) => (
                   <TableRow key={item.product_id}>
-                    <TableCell className="font-mono text-xs">{item.sku}</TableCell>
-                    <TableCell className="font-medium">{item.name}</TableCell>
+                    <TableCell>
+                      <div className="font-medium">{item.name}</div>
+                      <div className="font-mono text-xs text-muted-foreground">{item.sku}</div>
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">{formatNumber(item.system_qty)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatNumber(item.counted_qty)}</TableCell>
                     <TableCell className="text-right tabular-nums">{signed(item.difference)}</TableCell>
