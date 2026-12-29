@@ -135,8 +135,8 @@
     @apply font-sans;
   }
 }
-/* Struk: hanya #receipt-print-root yang tercetak (components/kasir/print-receipt.tsx). */
-#receipt-print-root {
+/* Struk dan lembar hitung: hanya #print-root yang tercetak (lib/print.tsx). */
+#print-root {
   display: none;
 }
 
@@ -145,15 +145,16 @@
     visibility: hidden;
   }
 
-  #receipt-print-root,
-  #receipt-print-root * {
+  #print-root,
+  #print-root * {
     visibility: visible;
   }
 
-  #receipt-print-root {
+  #print-root {
     display: block;
     position: absolute;
     top: 0;
     left: 0;
+    width: 100%;
   }
 }
