@@ -32,6 +32,14 @@ class StockBalanceResource extends JsonResource
             'unit' => $this->product->unit->value,
             'qty' => $this->qty,
             'is_negative' => $this->qty < 0,
+            ...($this->insight === null ? [] : [
+                'status' => $this->insight->status->value,
+                'daily_sales' => $this->insight->dailySales,
+                'days_left' => $this->insight->daysLeft,
+                'min_qty' => $this->insight->minQty,
+                'last_counted_at' => $this->insight->lastCountedAt?->toIso8601String(),
+                'has_movements' => $this->insight->hasMovements,
+            ]),
             'avg_cost' => $this->when($canViewCost, $this->avg_cost),
             'stock_value' => $this->when($canViewCost, fn (): int => max(0, $this->qty) * $this->avg_cost),
         ];

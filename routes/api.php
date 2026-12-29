@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\ShiftController;
 use App\Http\Controllers\Api\V1\StockController;
+use App\Http\Controllers\Api\V1\StockMinimumController;
 use App\Http\Controllers\Api\V1\StockOpnameController;
 use App\Http\Controllers\Api\V1\StockReceiptController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -92,6 +93,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/outlets/{outlet}/stock', [StockController::class, 'index']);
         Route::get('/outlets/{outlet}/stock/movements', [StockController::class, 'movements']);
         Route::post('/outlets/{outlet}/stock/initial', [StockController::class, 'initialize']);
+        Route::put('/outlets/{outlet}/stock/minimums/{product}', [StockMinimumController::class, 'update']);
+        Route::delete('/outlets/{outlet}/stock/minimums/{product}', [StockMinimumController::class, 'destroy']);
         Route::get('/outlets/{outlet}/stock/receipts', [StockReceiptController::class, 'index']);
         Route::post('/outlets/{outlet}/stock/receipts', [StockReceiptController::class, 'store']);
         Route::get('/outlets/{outlet}/stock/receipts/{receipt}', [StockReceiptController::class, 'show']);

@@ -3,12 +3,16 @@
 namespace App\Repositories\Eloquent;
 
 use App\DTOs\StockFilters;
+use App\DTOs\StockInsight;
 use App\DTOs\StockMovementFilters;
+use App\Enums\StockStatus;
+use App\Models\Outlet;
 use App\Models\Product;
 use App\Models\StockBalance;
 use App\Models\StockMovement;
 use App\Repositories\Contracts\StockRepositoryInterface;
-use App\Support\ProductSearch;
+use App\Support\StockMonitorQuery;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -79,33 +83,85 @@ class StockRepository implements StockRepositoryInterface
             ->get();
     }
 
-    public function paginateBalances(int $outletId, StockFilters $filters): LengthAwarePaginator
+    public function stockStatusCounts(Outlet $outlet, StockFilters $filters): array
     {
-        $paginator = Product::query()
-            ->select('products.*')
-            ->selectRaw('COALESCE(stock_balances.qty, 0) AS stock_qty')
-            ->selectRaw('COALESCE(stock_balances.avg_cost, 0) AS stock_avg_cost')
-            ->leftJoin('stock_balances', fn (JoinClause $join) => $join
-                ->on('stock_balances.product_id', '=', 'products.id')
-                ->where('stock_balances.outlet_id', $outletId))
-            ->when(! $filters->includeInactive, fn (Builder $query) => $query->where('products.is_active', true))
-            ->when($filters->search !== null, fn (Builder $query) => ProductSearch::apply($query, $filters->search))
-            ->when($filters->categoryId !== null, fn (Builder $query) => $query->where('products.category_id', $filters->categoryId))
-            ->when($filters->negativeOnly, fn (Builder $query) => $query->where('stock_balances.qty', '<', 0))
-            ->orderBy('products.name')
-            ->orderBy('products.id')
-            ->paginate($filters->perPage);
+        $counts = StockMonitorQuery::rows($outlet, $filters)
+            ->toBase()
+            ->select('stock_status')
+            ->selectRaw('COUNT(*) AS total')
+            ->groupBy('stock_status')
+            ->pluck('total', 'stock_status');
 
-        return $paginator->through(function (Product $product) use ($outletId): StockBalance {
+        $result = [];
+        foreach (StockStatus::cases() as $status) {
+            $result[$status->value] = (int) ($counts[$status->value] ?? 0);
+        }
+
+        return $result;
+    }
+
+    public function paginateBalances(Outlet $outlet, StockFilters $filters, int $total): LengthAwarePaginator
+    {
+        $rows = StockMonitorQuery::rows($outlet, $filters)
+            ->when($filters->statuses !== [], fn (Builder $query) => $query->whereIn(
+                'stock_status',
+                array_map(fn (StockStatus $status): string => $status->value, $filters->statuses),
+            ));
+        StockMonitorQuery::sort($rows, $filters->sort);
+
+        return $rows->paginate($filters->perPage, total: $total)->through(function (Product $product) use ($outlet): StockBalance {
             $balance = new StockBalance([
-                'outlet_id' => $outletId,
+                'outlet_id' => $outlet->id,
                 'product_id' => $product->id,
                 'qty' => (int) $product->getAttribute('stock_qty'),
                 'avg_cost' => (int) $product->getAttribute('stock_avg_cost'),
             ]);
 
+            $float = fn (string $key): ?float => $product->getAttribute($key) === null
+                ? null
+                : round((float) $product->getAttribute($key), 2);
+            $minQty = $product->getAttribute('min_qty');
+            $lastCounted = $product->getAttribute('last_counted_at');
+
+            $balance->insight = new StockInsight(
+                status: StockStatus::from($product->getAttribute('stock_status')),
+                dailySales: $float('daily_sales'),
+                daysLeft: $float('days_left'),
+                minQty: $minQty === null ? null : (int) $minQty,
+                lastCountedAt: $lastCounted === null ? null : CarbonImmutable::parse($lastCounted)->utc(),
+                hasMovements: $product->getAttribute('history_days') !== null,
+            );
+
             return $balance->setRelation('product', $product);
         });
+    }
+
+    public function minimum(int $outletId, int $productId): ?int
+    {
+        $value = DB::table('stock_minimums')
+            ->where('outlet_id', $outletId)
+            ->where('product_id', $productId)
+            ->lockForUpdate()
+            ->value('min_qty');
+
+        return $value === null ? null : (int) $value;
+    }
+
+    public function saveMinimum(int $outletId, int $productId, ?int $minQty): void
+    {
+        $key = ['outlet_id' => $outletId, 'product_id' => $productId];
+
+        if ($minQty === null) {
+            DB::table('stock_minimums')->where($key)->delete();
+
+            return;
+        }
+
+        DB::table('stock_minimums')->upsert(
+            [[...$key, 'min_qty' => $minQty, 'created_at' => now(), 'updated_at' => now()]],
+            ['outlet_id', 'product_id'],
+            ['min_qty', 'updated_at'],
+        );
     }
 
     public function totalStockValue(int $outletId): int
