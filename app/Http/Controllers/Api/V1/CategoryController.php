@@ -31,6 +31,7 @@ class CategoryController extends Controller
         $category = $this->categories->create(
             $request->string('name')->toString(),
             $request->filled('parent_id') ? $request->integer('parent_id') : null,
+            $request->filled('stock_minimum') ? $request->integer('stock_minimum') : null,
         );
 
         return ApiResponse::success(new CategoryResource($category), 'Kategori dibuat.', status: 201);
@@ -48,6 +49,10 @@ class CategoryController extends Controller
         $validated = $request->validated();
         if (array_key_exists('parent_id', $validated) && $validated['parent_id'] !== null) {
             $validated['parent_id'] = (int) $validated['parent_id'];
+        }
+
+        if (isset($validated['stock_minimum'])) {
+            $validated['stock_minimum'] = (int) $validated['stock_minimum'];
         }
 
         $category = $this->categories->update($category, $validated);

@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Loader2Icon, Trash2Icon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Loader2Icon, PrinterIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
+import { printCountSheet } from "@/components/stok/count-sheet";
 import { OpnameHistory } from "@/components/stok/opname-history";
 import { OpnameStatus, signed } from "@/components/stok/opname-status";
 import { ProductPicker } from "@/components/stok/product-picker";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, ApiError, type Product, type StockOpname } from "@/lib/api";
+import { api, ApiError, type Product, type StockBalance, type StockOpname } from "@/lib/api";
 import { formatNumber, formatRupiah } from "@/lib/format";
 
 const MAX_ROWS = 500;
@@ -20,9 +21,12 @@ interface Row {
   product_id: number;
   sku: string;
   name: string;
-  /** null = belum diketahui (sedang dimuat atau gagal dimuat). */
+  unit: string;
+  /**
+   * Hanya untuk mendeteksi salah ketik, tidak ditampilkan supaya hitungan jujur.
+   * null = belum diketahui; pemeriksaan dilewati.
+   */
   system: number | null;
-  systemError: string | null;
   /** Kosong sampai diisi; kosong tidak pernah dianggap 0. */
   counted: string;
 }
@@ -30,9 +34,19 @@ interface Row {
 interface OpnameTabProps {
   outletId: number;
   canManage: boolean;
+  /** Barang dari halaman Stok yang harus ditambahkan ke isian. */
+  incoming: StockBalance[] | null;
+  onIncomingTaken: () => void;
 }
 
-export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
+/** Hitungan yang berbeda jauh dari sistem: minimal 10 dan lebih dari setengah stok sistem. */
+function looksWrong(row: Row): boolean {
+  if (row.system === null || row.counted === "") return false;
+  const difference = Math.abs(Number.parseInt(row.counted, 10) - row.system);
+  return difference >= 10 && difference > Math.abs(row.system) / 2;
+}
+
+export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: OpnameTabProps) {
   const [reason, setReason] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const rowsRef = useRef<Row[]>([]);
@@ -42,6 +56,8 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
   const [result, setResult] = useState<StockOpname | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  /** Barang yang diminta diperiksa lagi; null = belum diperiksa. */
+  const [recheck, setRecheck] = useState<ReadonlySet<number> | null>(null);
   const submitting = useRef(false);
   const countedInputs = useRef<Record<number, HTMLInputElement | null>>({});
   const loadSeq = useRef<Record<number, number>>({});
@@ -54,6 +70,7 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
     if (!keepErrors) {
       setServerErrors({});
       setUncertain(false);
+      setRecheck(null);
     } // indeks baris bisa bergeser, pesan server lama tidak dipakai lagi
   }
 
@@ -68,23 +85,15 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
   function loadSystemQty(productId: number, sku: string) {
     const seq = (loadSeq.current[productId] ?? 0) + 1;
     loadSeq.current[productId] = seq;
-    patchRow(productId, { system: null, systemError: null }, true);
     api
       .stock(outletId, { search: sku, per_page: 100 })
       .then(({ data }) => {
         if (loadSeq.current[productId] !== seq) return;
         const found = data.find((b) => b.product_id === productId);
-        // Daftar stok memuat semua produk aktif, jadi "tidak ada" berarti pencarian meleset, bukan stok 0.
-        if (!found) {
-          patchRow(productId, { system: null, systemError: "Stok sistem tidak ditemukan, coba lagi" }, true);
-          return;
-        }
-        patchRow(productId, { system: found.qty, systemError: null }, true);
+        if (found) patchRow(productId, { system: found.qty }, true);
       })
-      .catch((e: Error) => {
-        if (loadSeq.current[productId] !== seq) return;
-        patchRow(productId, { system: null, systemError: e.message || "Gagal memuat stok sistem." }, true);
-      });
+      // Tanpa stok sistem, opname tetap bisa disimpan; hanya pemeriksaan salah ketik yang dilewati.
+      .catch(() => {});
   }
 
   // Picker memfokuskan dirinya sendiri setelah onPick, jadi fokus baris ditunda satu frame.
@@ -104,20 +113,64 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
     }
     commit([
       ...current,
-      { product_id: product.id, sku: product.sku, name: product.name, system: null, systemError: null, counted: "" },
+      { product_id: product.id, sku: product.sku, name: product.name, unit: product.unit, system: null, counted: "" },
     ]);
     loadSystemQty(product.id, product.sku);
   }
 
+  // Ditambahkan ke isian yang sudah ada: hasil hitung yang sudah diketik tidak disentuh.
+  function addFromStock(products: StockBalance[]) {
+    const current = rowsRef.current;
+    const known = new Set(current.map((r) => r.product_id));
+    const added = products.filter((p) => !known.has(p.product_id));
+    const fits = added.slice(0, MAX_ROWS - current.length);
+    if (fits.length < added.length) {
+      toast.error(`Maksimal ${MAX_ROWS} produk per opname. ${added.length - fits.length} barang tidak ditambahkan.`);
+    }
+    if (fits.length === 0) return;
+    commit([
+      ...current,
+      ...fits.map((p) => ({
+        product_id: p.product_id,
+        sku: p.sku,
+        name: p.name,
+        unit: p.unit,
+        system: p.qty,
+        counted: "",
+      })),
+    ]);
+    setReason((r) => (r.trim() === "" ? "Cek stok" : r));
+    focusCounted(fits[0].product_id);
+  }
+
+  const addFromStockRef = useRef(addFromStock);
+  useEffect(() => {
+    addFromStockRef.current = addFromStock;
+  });
+  useEffect(() => {
+    if (!incoming || busy) return; // selama menyimpan, tunggu sampai selesai
+    addFromStockRef.current(incoming);
+    onIncomingTaken();
+  }, [incoming, busy, onIncomingTaken]);
+
   const countedNum = (r: Row) => (r.counted === "" ? null : Number.parseInt(r.counted, 10));
   const rowReady = (r: Row) => {
     const n = countedNum(r);
-    return r.system !== null && n !== null && n <= MAX_QTY;
+    return n !== null && n <= MAX_QTY;
   };
   const canSubmit = canManage && reason.trim() !== "" && rows.length > 0 && rows.every(rowReady);
 
   async function submit() {
     if (submitting.current || !canSubmit) return;
+    // Selisih tidak ditampilkan, jadi hitungan yang janggal diminta diperiksa sekali lagi (tanpa angka).
+    if (recheck === null) {
+      const suspicious = rowsRef.current.filter(looksWrong).map((r) => r.product_id);
+      if (suspicious.length > 0) {
+        setRecheck(new Set(suspicious));
+        focusCounted(suspicious[0]);
+        return;
+      }
+    }
     submitting.current = true;
     setBusy(true);
     setServerErrors({});
@@ -165,78 +218,61 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
   const hasEmptyCount = rows.some((r) => r.counted === "");
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-6 overflow-y-auto text-foreground">
+    // Lebar dibatasi supaya kolom hitung tidak jauh dari nama barangnya.
+    <div className="-m-1 flex h-full min-h-0 flex-col gap-8 overflow-y-auto p-1 text-foreground *:w-full *:max-w-5xl">
       <section className="grid gap-4">
-        <div className="grid gap-1.5">
-          <Label htmlFor="opname-reason">Alasan</Label>
-          <Input
-            id="opname-reason"
-            maxLength={255}
-            disabled={busy}
-            placeholder="Mis. hitung fisik akhir bulan"
-            value={reason}
-            onChange={(e) => {
-              setReason(e.target.value);
-              setUncertain(false);
-            }}
-          />
-          {serverErrors.reason && <p className="text-sm text-destructive">{serverErrors.reason[0]}</p>}
-        </div>
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="opname-reason">Alasan</Label>
+            <Input
+              id="opname-reason"
+              maxLength={255}
+              disabled={busy}
+              placeholder="Mis. hitung fisik akhir bulan"
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setUncertain(false);
+              }}
+            />
+            {serverErrors.reason && <p className="text-sm text-destructive">{serverErrors.reason[0]}</p>}
+          </div>
 
-        <ProductPicker onPick={addProduct} autoFocus disabled={busy} />
+          <div className="grid gap-1.5">
+            <span className="text-sm leading-none font-medium">Tambah barang</span>
+            <ProductPicker onPick={addProduct} autoFocus disabled={busy} />
+          </div>
+        </div>
 
         <div className="overflow-auto rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>SKU</TableHead>
-                <TableHead>Nama</TableHead>
-                <TableHead className="w-28 text-right">Stok sistem</TableHead>
-                <TableHead className="w-36 text-right">Hasil hitung</TableHead>
-                <TableHead className="w-28 text-right">Selisih</TableHead>
+                <TableHead>Barang</TableHead>
+                <TableHead className="w-44 text-right">Hasil hitung</TableHead>
+                <TableHead className="w-16">Satuan</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-20 text-center text-muted-foreground">
-                    Scan atau cari produk untuk menambah baris.
+                  <TableCell colSpan={4} className="h-20 text-center text-muted-foreground">
+                    Scan atau cari barang di atas, atau centang barang di halaman Stok.
                   </TableCell>
                 </TableRow>
               ) : (
                 rows.map((r, index) => {
                   const n = countedNum(r);
-                  const diff = n !== null && r.system !== null ? n - r.system : null;
                   const countError =
                     rowError(index, "counted_qty") ?? (n !== null && n > MAX_QTY ? "Maksimal 1.000.000." : null);
                   const productError = rowError(index, "product_id");
                   return (
-                    <TableRow key={r.product_id} className="align-top">
-                      <TableCell className="font-mono text-xs">{r.sku}</TableCell>
+                    <TableRow key={r.product_id}>
                       <TableCell>
                         <div className="font-medium">{r.name}</div>
+                        <div className="font-mono text-xs text-muted-foreground">{r.sku}</div>
                         {productError && <p className="text-xs text-destructive">{productError}</p>}
-                      </TableCell>
-                      <TableCell className="pt-4 text-right tabular-nums">
-                        {r.system !== null ? (
-                          formatNumber(r.system)
-                        ) : r.systemError ? (
-                          <div className="flex flex-col items-end gap-1">
-                            <span className="text-xs text-destructive">{r.systemError}</span>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              disabled={busy}
-                              onClick={() => loadSystemQty(r.product_id, r.sku)}
-                            >
-                              Coba lagi
-                            </Button>
-                          </div>
-                        ) : (
-                          <Loader2Icon className="ml-auto size-4 animate-spin text-muted-foreground" />
-                        )}
                       </TableCell>
                       <TableCell className="text-right">
                         <Input
@@ -255,15 +291,11 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
                           }
                         />
                         {countError && <p className="mt-1 text-xs text-destructive">{countError}</p>}
+                        {recheck?.has(r.product_id) && (
+                          <p className="mt-1 text-xs font-medium text-destructive">Periksa lagi hitungan ini</p>
+                        )}
                       </TableCell>
-                      <TableCell
-                        className={
-                          "pt-4 text-right tabular-nums " +
-                          (diff === null || diff === 0 ? "" : diff > 0 ? "text-sky-600 dark:text-sky-400" : "text-destructive")
-                        }
-                      >
-                        {diff === null ? "" : signed(diff)}
-                      </TableCell>
+                      <TableCell className="text-muted-foreground">{r.unit}</TableCell>
                       <TableCell>
                         <Button
                           type="button"
@@ -301,16 +333,34 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
           </div>
         )}
 
+        {recheck !== null && (
+          <p role="alert" className="rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm">
+            {formatNumber(recheck.size)} hitungan berbeda jauh dari catatan. Periksa barang yang ditandai, lalu perbaiki
+            atau simpan bila sudah benar.
+          </p>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-muted-foreground">
-            {formatNumber(rows.length)} produk
+            {formatNumber(rows.length)} barang
             {hasEmptyCount && " · Isi semua hasil hitung untuk menyimpan"}
-            {" · Selisih di atas hanya perkiraan"}
+            {" · Selisih tampil setelah disimpan"}
           </div>
-          <Button type="button" disabled={busy || !canSubmit} onClick={() => void submit()}>
-            {busy && <Loader2Icon className="animate-spin" />}
-            Simpan opname
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={rows.length === 0}
+              onClick={() => printCountSheet(reason, rows)}
+            >
+              <PrinterIcon />
+              Cetak lembar hitung
+            </Button>
+            <Button type="button" disabled={busy || !canSubmit} onClick={() => void submit()}>
+              {busy && <Loader2Icon className="animate-spin" />}
+              {recheck === null ? "Simpan opname" : "Tetap simpan"}
+            </Button>
+          </div>
         </div>
       </section>
 
@@ -323,15 +373,13 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">
-            Selisih final dihitung server saat menyimpan, bisa berbeda dari perkiraan bila stok berubah saat Anda
-            menghitung.
+            Selisih dihitung dari stok sistem saat opname disimpan.
           </p>
           <div className="overflow-auto rounded-lg border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>SKU</TableHead>
-                  <TableHead>Nama</TableHead>
+                  <TableHead>Barang</TableHead>
                   <TableHead className="text-right">Stok sistem</TableHead>
                   <TableHead className="text-right">Hasil hitung</TableHead>
                   <TableHead className="text-right">Selisih</TableHead>
@@ -341,8 +389,10 @@ export function OpnameTab({ outletId, canManage }: OpnameTabProps) {
               <TableBody>
                 {(result.items ?? []).map((item) => (
                   <TableRow key={item.product_id}>
-                    <TableCell className="font-mono text-xs">{item.sku}</TableCell>
-                    <TableCell className="font-medium">{item.name}</TableCell>
+                    <TableCell>
+                      <div className="font-medium">{item.name}</div>
+                      <div className="font-mono text-xs text-muted-foreground">{item.sku}</div>
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">{formatNumber(item.system_qty)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatNumber(item.counted_qty)}</TableCell>
                     <TableCell className="text-right tabular-nums">{signed(item.difference)}</TableCell>

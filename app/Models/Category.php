@@ -19,7 +19,16 @@ class Category extends Model
     protected $fillable = [
         'name',
         'parent_id',
+        'stock_minimum',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['stock_minimum' => 'integer'];
+    }
 
     /**
      * @return BelongsTo<Category, $this>

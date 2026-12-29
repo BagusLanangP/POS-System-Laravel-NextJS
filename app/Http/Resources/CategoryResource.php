@@ -20,6 +20,7 @@ class CategoryResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'parent_id' => $this->parent_id,
+            'stock_minimum' => $this->stock_minimum,
             'children_count' => $this->whenCounted('children'),
             'products_count' => $this->whenCounted('products'),
             'created_at' => $this->created_at?->toIso8601String(),

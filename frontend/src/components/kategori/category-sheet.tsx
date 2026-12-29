@@ -25,6 +25,7 @@ export function CategorySheet({ open, onOpenChange, category, categories, onSave
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [parentId, setParentId] = useState("");
+  const [minimum, setMinimum] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -34,6 +35,7 @@ export function CategorySheet({ open, onOpenChange, category, categories, onSave
     if (open) {
       setName(category?.name ?? "");
       setParentId(category?.parent_id ? String(category.parent_id) : "");
+      setMinimum(category?.stock_minimum ? String(category.stock_minimum) : "");
       setErrors({});
     }
   }
@@ -50,7 +52,11 @@ export function CategorySheet({ open, onOpenChange, category, categories, onSave
     setBusy(true);
     setErrors({});
     try {
-      const body = { name: name.trim(), parent_id: parentId ? Number(parentId) : null };
+      const body = {
+        name: name.trim(),
+        parent_id: parentId ? Number(parentId) : null,
+        stock_minimum: minimum ? Number(minimum) : null,
+      };
       if (editing) await api.updateCategory(category.id, body);
       else await api.createCategory(body);
       toast.success(`Kategori ${body.name} disimpan.`);
@@ -121,6 +127,23 @@ export function CategorySheet({ open, onOpenChange, category, categories, onSave
                 ))}
               </NativeSelect>
               {errors.parent_id && <p className="text-xs text-destructive">{errors.parent_id}</p>}
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="category-minimum">Batas stok awal (boleh kosong)</Label>
+              <Input
+                id="category-minimum"
+                inputMode="numeric"
+                autoComplete="off"
+                disabled={busy}
+                value={minimum}
+                aria-invalid={errors.stock_minimum ? true : undefined}
+                onChange={(e) => setMinimum(e.target.value.replace(/\D/g, "").slice(0, 7))}
+              />
+              <p className="text-xs text-muted-foreground">
+                Dipakai untuk status Kritis selama barang belum punya riwayat 14 hari. Kosong = mengikuti induk.
+              </p>
+              {errors.stock_minimum && <p className="text-xs text-destructive">{errors.stock_minimum}</p>}
             </div>
 
             {errors._form && (

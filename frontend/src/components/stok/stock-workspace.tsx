@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2Icon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { OpnameTab } from "@/components/stok/opname-tab";
 import { ReceiptTab } from "@/components/stok/receipt-tab";
@@ -8,6 +9,7 @@ import { StockTab } from "@/components/stok/stock-tab";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import type { StockBalance } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useOutlet } from "@/lib/outlet";
 import { canManageStock } from "@/lib/permissions";
@@ -43,6 +45,9 @@ export function StockWorkspace({ section }: StockWorkspaceProps) {
   const { outlet, missing } = useOutlet();
   const canManage = canManageStock(user?.role);
 
+  const router = useRouter();
+  /** Barang yang dipilih di Stok dan belum diterima form opname. */
+  const [incoming, setIncoming] = useState<StockBalance[] | null>(null);
   const [visited, setVisited] = useState<StockSection[]>(section ? [section] : []);
   const [stockRefresh, setStockRefresh] = useState(0);
   const [previous, setPrevious] = useState<StockSection | null>(section);
@@ -83,7 +88,16 @@ export function StockWorkspace({ section }: StockWorkspaceProps) {
             <div className="min-h-0 flex-1 text-muted-foreground">
               {visited.includes("stock") && (
                 <div role="region" aria-label="Stok" hidden={active !== "stock"} className="h-full">
-                  <StockTab key={outlet.id} outletId={outlet.id} canManage={canManage} refreshToken={stockRefresh} />
+                  <StockTab
+                    key={outlet.id}
+                    outletId={outlet.id}
+                    canManage={canManage}
+                    refreshToken={stockRefresh}
+                    onCreateOpname={(products) => {
+                      setIncoming(products);
+                      router.push("/produk/opname");
+                    }}
+                  />
                 </div>
               )}
               {canManage && visited.includes("receipt") && (
@@ -93,7 +107,13 @@ export function StockWorkspace({ section }: StockWorkspaceProps) {
               )}
               {canManage && visited.includes("opname") && (
                 <div role="region" aria-label="Stok opname" hidden={active !== "opname"} className="h-full">
-                  <OpnameTab key={outlet.id} outletId={outlet.id} canManage={canManage} />
+                  <OpnameTab
+                    key={outlet.id}
+                    outletId={outlet.id}
+                    canManage={canManage}
+                    incoming={incoming}
+                    onIncomingTaken={() => setIncoming(null)}
+                  />
                 </div>
               )}
             </div>

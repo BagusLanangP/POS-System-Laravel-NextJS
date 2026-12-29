@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\DTOs\StockInsight;
 use Database\Factories\StockBalanceFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,6 +22,9 @@ class StockBalance extends Model
     public const CREATED_AT = null;
 
     public $incrementing = false;
+
+    /** Hasil monitoring; hanya terisi di daftar stok. Bukan kolom database. */
+    public ?StockInsight $insight = null;
 
     /**
      * @var list<string>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Category;
 
+use App\Http\Requests\Stock\InitializeStockRequest;
 use App\Models\Category;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -30,6 +31,7 @@ class StoreCategoryRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100'],
             'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'stock_minimum' => ['nullable', 'integer', 'min:1', 'max:'.InitializeStockRequest::MAX_QTY],
         ];
     }
 }

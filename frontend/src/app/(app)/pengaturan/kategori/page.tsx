@@ -113,13 +113,14 @@ function CategoryScreen() {
               <TableRow>
                 <TableHead>Nama</TableHead>
                 <TableHead className="text-right">Produk</TableHead>
+                <TableHead className="text-right">Batas stok awal</TableHead>
                 <TableHead className="w-24 text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {nodes.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
                     {loading ? <Loader2Icon className="mx-auto size-5 animate-spin" /> : "Belum ada kategori."}
                   </TableCell>
                 </TableRow>
@@ -132,6 +133,9 @@ function CategoryScreen() {
                         <span style={{ paddingLeft: `${depth * 1.5}rem` }}>{category.name}</span>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{formatNumber(category.products_count ?? 0)}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {category.stock_minimum ? formatNumber(category.stock_minimum) : "—"}
+                      </TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="icon-sm" aria-label={`Ubah ${category.name}`} onClick={() => openSheet(category)}>
                           <PencilIcon />

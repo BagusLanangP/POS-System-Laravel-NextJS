@@ -104,6 +104,8 @@ export interface Category {
   id: number;
   name: string;
   parent_id: number | null;
+  /** Batas stok sementara untuk barang yang belum punya cukup riwayat penjualan. */
+  stock_minimum: number | null;
   /** Hanya ada di respons daftar kategori. */
   children_count?: number;
   products_count?: number;
@@ -336,6 +338,18 @@ export interface PageMeta {
 
 export type StockMovementType = "sale" | "void" | "adjustment" | "initial" | "receive";
 
+export type StockStatus = "negative" | "out" | "empty" | "critical" | "idle" | "safe";
+export type StockSort = "name" | "urgent" | "qty" | "last_counted";
+
+export interface StockQuery {
+  search?: string;
+  category_id?: number;
+  status?: StockStatus | "attention";
+  sort?: StockSort;
+  page?: number;
+  per_page?: number;
+}
+
 export interface StockBalance {
   product_id: number;
   sku: string;
@@ -343,6 +357,14 @@ export interface StockBalance {
   unit: Unit;
   qty: number;
   is_negative: boolean;
+  /** Kolom monitoring hanya ada di daftar stok. */
+  status?: StockStatus;
+  /** Null = belum 14 hari riwayat, atau tidak ada penjualan. */
+  daily_sales?: number | null;
+  days_left?: number | null;
+  min_qty?: number | null;
+  last_counted_at?: string | null;
+  has_movements?: boolean;
   avg_cost?: number;
   stock_value?: number;
 }
@@ -438,7 +460,7 @@ export interface AuditPurgeResult {
   archive_sha256: string;
 }
 
-export type StockListMeta = PageMeta & { total_stock_value?: number };
+export type StockListMeta = PageMeta & { total_stock_value?: number; status_counts: Record<StockStatus, number> };
 
 export class ApiError extends Error {
   constructor(
@@ -575,8 +597,8 @@ export const api = {
   createPromo: (body: PromoBody) => request<Promo>("POST", "/promos", { body }),
   updatePromo: (id: number, body: Partial<Omit<PromoBody, "product_id" | "outlet_id"> & { is_active: boolean }>) =>
     request<Promo>("PATCH", `/promos/${id}`, { body }),
-  createCategory: (body: { name: string; parent_id: number | null }) => request<Category>("POST", "/categories", { body }),
-  updateCategory: (id: number, body: { name: string; parent_id: number | null }) =>
+  createCategory: (body: { name: string; parent_id: number | null; stock_minimum: number | null }) => request<Category>("POST", "/categories", { body }),
+  updateCategory: (id: number, body: { name: string; parent_id: number | null; stock_minimum: number | null }) =>
     request<Category>("PATCH", `/categories/${id}`, { body }),
   deleteCategory: (id: number) => request<null>("DELETE", `/categories/${id}`),
   dailyOutletReport: (outletId: number, date?: string) =>
@@ -601,10 +623,12 @@ export const api = {
   deleteBarcode: (id: number) => request<null>("DELETE", `/barcodes/${id}`),
   setPrice: (outletId: number, productId: number, price: number) =>
     request<unknown>("PUT", `/outlets/${outletId}/prices`, { body: { prices: [{ product_id: productId, price }] } }),
-  stock: (outletId: number, q: { search?: string; negative?: boolean; page?: number; per_page?: number }) =>
-    request<StockBalance[]>("GET", `/outlets/${outletId}/stock`, {
-      query: { ...q, negative: q.negative ? 1 : undefined },
-    }) as Promise<{ data: StockBalance[]; meta: StockListMeta | null; message: string }>,
+  stock: (outletId: number, q: StockQuery) =>
+    request<StockBalance[]>("GET", `/outlets/${outletId}/stock`, { query: { ...q } }) as Promise<{ data: StockBalance[]; meta: StockListMeta | null; message: string }>,
+  setStockMinimum: (outletId: number, productId: number, minQty: number) =>
+    request<unknown>("PUT", `/outlets/${outletId}/stock/minimums/${productId}`, { body: { min_qty: minQty } }),
+  removeStockMinimum: (outletId: number, productId: number) =>
+    request<null>("DELETE", `/outlets/${outletId}/stock/minimums/${productId}`),
   stockMovements: (outletId: number, q: { product_id?: number; page?: number; per_page?: number }) =>
     request<StockMovement[]>("GET", `/outlets/${outletId}/stock/movements`, { query: { ...q } }),
   initializeStock: (outletId: number, items: { product_id: number; qty: number; unit_cost?: number }[]) =>

@@ -4,6 +4,7 @@ namespace App\Repositories\Contracts;
 
 use App\DTOs\StockFilters;
 use App\DTOs\StockMovementFilters;
+use App\Models\Outlet;
 use App\Models\StockBalance;
 use App\Models\StockMovement;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -45,13 +46,27 @@ interface StockRepositoryInterface
     public function balancesWithProduct(int $outletId, array $productIds): Collection;
 
     /**
-     * Daftar stok gerai: satu baris per produk (produk tanpa saldo tampil
-     * qty 0 dan avg_cost 0), urut nama. Tiap item StockBalance dengan relasi
-     * `product` terisi (belum tentu ada barisnya di database).
+     * Jumlah produk per status, menurut pencarian dan kategori. Saringan status diabaikan.
      *
+     * @return array<string, int> nilai StockStatus => jumlah
+     */
+    public function stockStatusCounts(Outlet $outlet, StockFilters $filters): array;
+
+    /**
+     * Daftar stok gerai: satu baris per produk (produk tanpa saldo tampil
+     * qty 0 dan avg_cost 0). Tiap item StockBalance dengan relasi `product` dan
+     * `insight` terisi (belum tentu ada barisnya di database).
+     *
+     * @param  int  $total  jumlah baris yang cocok, dari stockStatusCounts
      * @return LengthAwarePaginator<int, StockBalance>
      */
-    public function paginateBalances(int $outletId, StockFilters $filters): LengthAwarePaginator;
+    public function paginateBalances(Outlet $outlet, StockFilters $filters, int $total): LengthAwarePaginator;
+
+    /** Batas stok produk di gerai ini (baris dikunci), atau null. */
+    public function minimum(int $outletId, int $productId): ?int;
+
+    /** Null menghapus batas. */
+    public function saveMinimum(int $outletId, int $productId, ?int $minQty): void;
 
     /**
      * Σ max(qty, 0) × avg_cost atas produk aktif di gerai ini.

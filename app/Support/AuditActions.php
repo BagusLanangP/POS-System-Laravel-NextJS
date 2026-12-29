@@ -31,6 +31,7 @@ final class AuditActions
             'stock.initialized' => ['label' => 'Stok awal diisi', 'group' => 'Stok'],
             'stock.received' => ['label' => 'Barang masuk', 'group' => 'Stok'],
             'stock.opname' => ['label' => 'Stok opname', 'group' => 'Stok'],
+            'stock.minimum_changed' => ['label' => 'Batas stok diubah', 'group' => 'Stok'],
             'stock.reconciled' => ['label' => 'Stok direkonsiliasi', 'group' => 'Stok'],
 
             'price.updated' => ['label' => 'Harga diubah', 'group' => 'Harga & promo'],

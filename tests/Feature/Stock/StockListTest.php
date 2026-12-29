@@ -67,7 +67,7 @@ it('searches products by name, sku and barcode', function () {
     $this->getJson("{$this->stockUrl}?search=8990001")->assertJsonCount(1, 'data')->assertJsonPath('data.0.sku', 'TH-1');
 });
 
-it('filters negative stock with negative=1', function () {
+it('filters negative stock with status=negative', function () {
     $ok = Product::factory()->create(['name' => 'A']);
     $neg = Product::factory()->create(['name' => 'B']);
     Product::factory()->create(['name' => 'C']);
@@ -75,7 +75,7 @@ it('filters negative stock with negative=1', function () {
     ($this->balance)($neg, -4, 100);
     actingAsRole(Role::Cashier, $this->outlet);
 
-    $this->getJson("{$this->stockUrl}?negative=1")
+    $this->getJson("{$this->stockUrl}?status=negative")
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.product_id', $neg->id)
