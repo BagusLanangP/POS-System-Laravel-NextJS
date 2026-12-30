@@ -133,7 +133,7 @@ export function HeldCartsDialog({ open, onOpenChange, carts, cartInUse, canResum
             {carts.map((cart, index) => {
               const itemCount = cart.items.reduce((sum, item) => sum + item.qty, 0);
               return (
-                <li key={cart.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+                <li key={cart.id} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
                   <Kbd>{index + 1}</Kbd>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{cart.note || `Transaksi ${formatTime(cart.heldAt)}`}</p>

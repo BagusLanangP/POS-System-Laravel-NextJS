@@ -39,7 +39,7 @@ export function ProductPicker({ value, onChange, outletId }: ProductPickerProps)
 
   if (value) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+      <div className="flex items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
         <div>
           <div className="font-medium">{value.name}</div>
           <div className="text-xs text-muted-foreground">
@@ -71,7 +71,7 @@ export function ProductPicker({ value, onChange, outletId }: ProductPickerProps)
         }}
       />
       {term && results.term === term && (
-        <div className="max-h-52 overflow-auto rounded-lg border">
+        <div className="max-h-52 overflow-auto rounded-lg border bg-card">
           {results.items.length === 0 ? (
             <p className="p-3 text-sm text-muted-foreground">Barang tidak ditemukan.</p>
           ) : (

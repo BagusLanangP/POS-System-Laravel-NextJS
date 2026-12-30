@@ -244,7 +244,7 @@ export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: Op
           </div>
         </div>
 
-        <div className="overflow-auto rounded-lg border">
+        <div className="overflow-auto rounded-lg border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -365,7 +365,7 @@ export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: Op
       </section>
 
       {result && (
-        <section className="grid gap-3 rounded-lg border p-4" aria-label="Hasil stok opname">
+        <section className="grid gap-3 rounded-lg border bg-card p-4" aria-label="Hasil stok opname">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-semibold">Hasil stok opname</h2>
             <Button type="button" variant="ghost" size="sm" onClick={() => setResult(null)}>
@@ -375,7 +375,7 @@ export function OpnameTab({ outletId, canManage, incoming, onIncomingTaken }: Op
           <p className="text-sm text-muted-foreground">
             Selisih dihitung dari stok sistem saat opname disimpan.
           </p>
-          <div className="overflow-auto rounded-lg border">
+          <div className="overflow-auto rounded-lg border bg-card">
             <Table>
               <TableHeader>
                 <TableRow>

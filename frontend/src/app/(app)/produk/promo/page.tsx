@@ -31,7 +31,7 @@ export default function PromoPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
         <h1 className="font-semibold">Promo</h1>
@@ -146,14 +146,14 @@ function PromoScreen({ isAdmin }: { isAdmin: boolean }) {
       </div>
 
       {list.error && !loading ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border p-6 text-sm">
+        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card p-6 text-sm">
           <p className="text-destructive">{list.error}</p>
           <Button variant="outline" size="sm" onClick={reload}>
             Coba lagi
           </Button>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
+        <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-card">
           <Table>
             <TableHeader>
               <TableRow>

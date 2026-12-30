@@ -60,7 +60,7 @@ export function CashMovementsDialog({ outletId, date, cashier, onOpenChange }: C
         ) : state.error ? (
           <p className="py-6 text-center text-sm text-destructive">{state.error}</p>
         ) : (
-          <div className="max-h-[60vh] overflow-auto rounded-lg border">
+          <div className="max-h-[60vh] overflow-auto rounded-lg border bg-card">
             <Table>
               <TableHeader>
                 <TableRow>

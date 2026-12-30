@@ -58,7 +58,7 @@ export function StockViewTabs({ value, counts, onChange }: StockViewTabsProps) {
   };
 
   return (
-    <div role="group" aria-label="Status stok" className="flex max-w-full divide-x divide-border overflow-x-auto rounded-lg border">
+    <div role="group" aria-label="Status stok" className="flex max-w-full divide-x divide-border overflow-x-auto rounded-lg border bg-card">
       {VIEWS.map((view) => {
         const total = count(view.value);
         const active = view.value === value;

@@ -116,7 +116,7 @@ const pengaturanGroup: NavGroupSpec = {
   ],
 };
 
-/** Menu halaman yang sedang dibuka: abu-abu dengan garis tepi. */
+/** Menu halaman yang sedang dibuka: hijau muda dengan garis tepi. */
 const activeClass = "data-active:font-semibold data-active:shadow-[inset_0_0_0_1px_var(--sidebar-border)]";
 /** Grup yang terbuka cukup ditebalkan karena anaknya yang disorot; saat sidebar diciutkan ikonnya yang disorot. */
 const openGroupClass =

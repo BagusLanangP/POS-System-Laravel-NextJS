@@ -181,7 +181,7 @@ function CashForm({ shiftId }: { shiftId: number }) {
           <p className="text-sm font-medium">Sudah dicatat di shift ini</p>
           <ul className="grid max-h-56 gap-2 overflow-y-auto">
             {movements.map((row) => (
-              <li key={row.id} className="grid gap-2 rounded-lg border p-2 text-sm">
+              <li key={row.id} className="grid gap-2 rounded-lg border bg-card p-2 text-sm">
                 <div className="flex items-start gap-2">
                   <div className={row.cancelled_at ? "min-w-0 flex-1 text-muted-foreground line-through" : "min-w-0 flex-1"}>
                     <p className="font-medium">{row.category.name}</p>

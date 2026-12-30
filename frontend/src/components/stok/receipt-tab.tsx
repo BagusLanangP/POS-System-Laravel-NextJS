@@ -262,7 +262,7 @@ export function ReceiptTab({ outletId, canManage, refreshToken }: ReceiptTabProp
 
         <ProductPicker onPick={addProduct} autoFocus disabled={busy} />
 
-        <div className="overflow-auto rounded-lg border">
+        <div className="overflow-auto rounded-lg border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -375,14 +375,14 @@ export function ReceiptTab({ outletId, canManage, refreshToken }: ReceiptTabProp
       <section className="grid gap-3">
         <h2 className="font-semibold">Riwayat penerimaan</h2>
         {history.error && !loading ? (
-          <div className="flex flex-col items-center gap-2 rounded-lg border p-6 text-sm">
+          <div className="flex flex-col items-center gap-2 rounded-lg border bg-card p-6 text-sm">
             <p className="text-destructive">{history.error}</p>
             <Button variant="outline" size="sm" onClick={() => setReloadToken((t) => t + 1)}>
               Coba lagi
             </Button>
           </div>
         ) : (
-          <div className="overflow-auto rounded-lg border">
+          <div className="overflow-auto rounded-lg border bg-card">
             <Table>
               <TableHeader>
                 <TableRow>

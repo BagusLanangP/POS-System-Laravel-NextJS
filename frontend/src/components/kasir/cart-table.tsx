@@ -107,7 +107,7 @@ export function CartTable({ items, selectedId, onSelect, onQtyChange, onRemove }
                   aria-label={`Jumlah ${item.name}`}
                   data-qty-input={item.productId}
                   inputMode="numeric"
-                  className="h-7 w-12 rounded-sm bg-background px-1 text-center text-base font-medium tabular-nums md:text-base dark:bg-background"
+                  className="h-7 w-12 rounded-sm bg-card px-1 text-center text-base font-medium tabular-nums md:text-base dark:bg-background"
                   value={item.qty}
                   // Pilih seluruh angka saat diklik, supaya angka baru menggantikan yang lama.
                   // preventDefault di mouseup mencegah browser membatalkan pilihan itu.

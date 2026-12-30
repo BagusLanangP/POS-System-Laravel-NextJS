@@ -106,7 +106,7 @@ export function BarcodeEditor({ items, input, onInputChange, onAdd, onRemove, on
       {items.length === 0 ? (
         <p className="text-xs text-muted-foreground">Belum ada barcode. Produk tetap bisa dijual lewat cari manual.</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y rounded-lg border bg-card">
           {items.map((item, index) => (
             <li key={item.id ?? item.barcode} className="flex items-center gap-2 px-2 py-1">
               <span className="flex-1 font-mono text-sm">{item.barcode}</span>
