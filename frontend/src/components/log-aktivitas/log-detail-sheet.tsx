@@ -48,7 +48,7 @@ export function LogDetailSheet({ entry, onOpenChange }: LogDetailSheetProps) {
             {isChange && (
               <section>
                 <h2 className="mb-2 font-medium">Perubahan</h2>
-                <div className="overflow-hidden rounded-lg border">
+                <div className="overflow-hidden rounded-lg border bg-card">
                   <table className="w-full text-left text-sm">
                     <thead className="bg-muted/50 text-xs text-muted-foreground">
                       <tr>

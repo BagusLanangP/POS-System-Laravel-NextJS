@@ -42,7 +42,7 @@ function CashReminder({ shiftId, onRecordCash }: { shiftId: number; onRecordCash
   }, [shiftId]);
 
   return (
-    <div className="grid gap-2 rounded-lg border p-3 text-sm">
+    <div className="grid gap-2 rounded-lg border bg-card p-3 text-sm">
       <p className="font-medium">Ada uang keluar/masuk yang belum dicatat?</p>
       {failed ? (
         <p className="text-destructive">Daftar kas gagal dimuat.</p>
@@ -172,7 +172,7 @@ export function CloseShiftDialog({ open, onOpenChange, onCloseShift, onDone, shi
               </div>
             </dl>
             {result.otherCash && (
-              <dl className="grid gap-2 rounded-lg border p-4 text-sm">
+              <dl className="grid gap-2 rounded-lg border bg-card p-4 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Kas keluar di luar penjualan</dt>
                   <dd className="tabular-nums">{formatRupiah(result.otherCash.out)}</dd>
@@ -184,7 +184,7 @@ export function CloseShiftDialog({ open, onOpenChange, onCloseShift, onDone, shi
               </dl>
             )}
             {result.removals && (
-              <dl className="grid gap-2 rounded-lg border p-4 text-sm">
+              <dl className="grid gap-2 rounded-lg border bg-card p-4 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Barang dihapus dari keranjang</dt>
                   <dd className="tabular-nums">{formatNumber(result.removals.removal_count)}×</dd>

@@ -198,17 +198,17 @@ export function StockTab({ outletId, canManage, refreshToken = 0, onCreateOpname
       </div>
 
       {list.error && !loading ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border p-6 text-sm">
+        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card p-6 text-sm">
           <p className="text-destructive">{list.error}</p>
           <Button variant="outline" size="sm" onClick={() => setReloadToken((t) => t + 1)}>
             Coba lagi
           </Button>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto rounded-lg border [&_[data-slot=table-container]]:overflow-visible">
+        <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-card [&_[data-slot=table-container]]:overflow-visible">
           <Table>
             {/* Judul kolom tetap terlihat saat digulir; garisnya memakai shadow karena border tabel ikut tergulir. */}
-            <TableHeader className="sticky top-0 z-10 bg-muted shadow-[inset_0_-1px_0_var(--border)]">
+            <TableHeader className="sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--border)]">
               <TableRow>
                 {canManage && (
                   <TableHead className="w-10">

@@ -302,7 +302,7 @@ export function UserSheet({ open, onOpenChange, user, outlets, onSaved }: UserSh
             )}
 
             {canLoginWithPin(form.role) && (
-              <div className="grid gap-4 rounded-lg border p-3">
+              <div className="grid gap-4 rounded-lg border bg-card p-3">
                 <div>
                   <p className="text-sm font-medium">Login cepat kasir</p>
                   <p className="text-xs text-muted-foreground">

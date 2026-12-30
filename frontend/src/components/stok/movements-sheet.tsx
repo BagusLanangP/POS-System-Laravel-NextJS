@@ -77,7 +77,7 @@ export function MovementsSheet({ open, onOpenChange, outletId, product }: Moveme
           ) : (
             <ul className="grid gap-3">
               {current.movements.map((m) => (
-                <li key={m.id} className="grid gap-1 rounded-lg border p-3 text-sm">
+                <li key={m.id} className="grid gap-1 rounded-lg border bg-card p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">{TYPE_LABEL[m.type] ?? m.type}</span>
                     <span

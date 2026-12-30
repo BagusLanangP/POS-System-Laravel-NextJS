@@ -66,14 +66,14 @@ export function OpnameHistory({ outletId, reloadToken }: OpnameHistoryProps) {
     <section className="grid gap-3">
       <h2 className="font-semibold">Riwayat stok opname</h2>
       {history.error && !loading ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border p-6 text-sm">
+        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card p-6 text-sm">
           <p className="text-destructive">{history.error}</p>
           <Button variant="outline" size="sm" onClick={() => setRetryToken((t) => t + 1)}>
             Coba lagi
           </Button>
         </div>
       ) : (
-        <div className="overflow-auto rounded-lg border">
+        <div className="overflow-auto rounded-lg border bg-card">
           <Table>
             <TableHeader>
               <TableRow>

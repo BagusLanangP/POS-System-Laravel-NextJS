@@ -75,7 +75,7 @@ export function OpnameDetailDialog({ open, onOpenChange, outletId, opnameId }: O
               <dt className="text-muted-foreground">Alasan</dt>
               <dd>{opname.reason}</dd>
             </dl>
-            <div className="max-h-80 overflow-auto rounded-lg border">
+            <div className="max-h-80 overflow-auto rounded-lg border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow>

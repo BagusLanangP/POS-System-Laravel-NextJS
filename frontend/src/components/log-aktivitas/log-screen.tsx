@@ -178,7 +178,7 @@ export function LogScreen({ canPurge }: { canPurge: boolean }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr_1.3fr_auto] lg:items-end">
+      <div className="grid grid-cols-1 gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr_1.3fr_auto] lg:items-end">
         <FilterField label="Dari tanggal" htmlFor="log-from">
           <Input
             id="log-from"
@@ -234,16 +234,16 @@ export function LogScreen({ canPurge }: { canPurge: boolean }) {
       </div>
 
       {list.error && !loading ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border p-8 text-sm">
+        <div className="flex flex-col items-center gap-2 rounded-lg border bg-card p-8 text-sm">
           <p className="text-destructive">{list.error}</p>
           <Button variant="outline" size="sm" onClick={reload}>
             Coba lagi
           </Button>
         </div>
       ) : (
-        <div className="shrink-0 overflow-x-auto rounded-lg border">
+        <div className="shrink-0 overflow-x-auto rounded-lg border bg-card">
           <Table>
-            <TableHeader className="bg-muted/40">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="w-44 pl-4">Waktu</TableHead>
                 <TableHead>Pelaku</TableHead>

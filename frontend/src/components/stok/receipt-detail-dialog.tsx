@@ -78,7 +78,7 @@ export function ReceiptDetailDialog({ open, onOpenChange, outletId, receiptId }:
               <dt className="text-muted-foreground">Catatan</dt>
               <dd>{receipt.note || "—"}</dd>
             </dl>
-            <div className="max-h-80 overflow-auto rounded-lg border">
+            <div className="max-h-80 overflow-auto rounded-lg border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow>

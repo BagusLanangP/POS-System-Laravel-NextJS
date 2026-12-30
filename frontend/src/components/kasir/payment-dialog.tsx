@@ -193,7 +193,7 @@ export function PaymentDialog({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-lg border p-3">
+                <div className="flex items-center justify-between rounded-lg border bg-card p-3">
                   <span className="text-sm text-muted-foreground">Kembalian</span>
                   <span
                     className={cn(
